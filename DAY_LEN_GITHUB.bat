@@ -21,6 +21,9 @@ echo hãy nhấn "Sign in with your browser" / "Authorize")...
 cmdkey /delete:git:https://github.com >nul 2>&1
 cmdkey /delete:LegacyGeneric:target=git:https://github.com >nul 2>&1
 
+echo Đang tự động kiểm tra và đồng bộ dữ liệu Đề thi từ Cloud Render về máy (tránh mất đề)...
+node scripts/sync-db-from-render.mjs
+
 git add -A
 git commit -m "Update Space X Math production (toanSpaceX.com)" >nul 2>&1
 git branch -M main

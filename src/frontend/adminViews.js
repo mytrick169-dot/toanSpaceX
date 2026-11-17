@@ -1116,9 +1116,14 @@ export function renderAdminExamsView(exams = []) {
             Kiểm duyệt câu hỏi AI trích xuất, chỉnh sửa đáp án, thiết lập điểm số, ẩn/công khai đề thi và xem thống kê.
           </p>
         </div>
-        <button onclick="window.SpaceXApp.navigate('#/admin/pdf-upload')" class="btn btn-primary">
-          + Tạo đề mới từ PDF bằng AI
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="window.SpaceXApp.downloadDatabaseBackup()" class="btn btn-secondary">
+            💾 Sao lưu Toàn bộ Đề thi (.db)
+          </button>
+          <button onclick="window.SpaceXApp.navigate('#/admin/pdf-upload')" class="btn btn-primary">
+            + Tạo đề mới từ PDF bằng AI
+          </button>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 gap-4">

@@ -110,6 +110,29 @@ export async function handleApiRequest(req, res, urlObj) {
 
   try {
     // ========================================================================
+    // 0. SAO LƯU CƠ SỞ DỮ LIỆU SQLITE TRỰC TIẾP (/api/admin/system/export-db)
+    // ========================================================================
+    if (pathname === '/api/admin/system/export-db' && method === 'GET') {
+      requireAdmin(req);
+      try {
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+      } catch {
+        // ignore
+      }
+      const examCount = db.prepare('SELECT COUNT(*) as c FROM exams').get()?.c || 0;
+      const questionCount = db.prepare('SELECT COUNT(*) as c FROM questions').get()?.c || 0;
+      const dbBuf = fs.readFileSync(ENV.DATABASE_PATH);
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': dbBuf.length,
+        'Content-Disposition': 'attachment; filename="spacexmath.db"',
+        'X-Exam-Count': String(examCount),
+        'X-Question-Count': String(questionCount),
+      });
+      return res.end(dbBuf);
+    }
+
+    // ========================================================================
     // 1. SERVE FILE PDF GỐC & HÌNH ẢNH CÂU HỎI (/api/storage/*)
     // ========================================================================
     const pdfViewMatch = pathname.match(/^\/api\/storage\/pdfs\/(\d+)\/(view|download)$/);

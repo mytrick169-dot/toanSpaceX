@@ -2027,6 +2027,27 @@ window.SpaceXApp = {
   },
 
   // ---------------- ĐIỀU HƯỚNG MÔN HỌC & KHỐI LỚP (TOÁN 11 & TOÁN 12) ----------------
+  async downloadDatabaseBackup() {
+    try {
+      const res = await fetch('/api/admin/system/export-db', {
+        headers: { Authorization: `Bearer ${AppState.token}` },
+      });
+      if (!res.ok) throw new Error('Không thể tải file sao lưu cơ sở dữ liệu.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'spacexmath.db';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Đã tải file sao lưu spacexmath.db thành công!', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  },
+
   selectSubjectAndNavigate(subjectId) {
     AppState.currentSubjectId = Number(subjectId);
     navigate(`#/student/chapters?subjectId=${subjectId}`);

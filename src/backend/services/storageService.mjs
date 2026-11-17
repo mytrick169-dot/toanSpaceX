@@ -50,26 +50,15 @@ export function replacePdfBuffer(existingRelativePath, originalFileName, buffer)
 }
 
 /**
- * Lưu hình ảnh/biểu đồ trích xuất từ trang PDF (base64 PNG/JPEG hoặc SVG)
+ * Lưu hình ảnh/biểu đồ trích xuất từ trang PDF (base64 PNG/JPEG hoặc SVG).
+ * Trả về trực tiếp chuỗi Data URL / SVG để lưu vĩnh viễn trong cơ sở dữ liệu SQLite,
+ * tránh bị mất ảnh khi container Cloud Render khởi động lại.
  */
 export function saveFigureDataUrl(dataUrlOrSvg, prefix = 'fig') {
   ensureStorageDirs();
-  const uniqueId = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-
-  if (dataUrlOrSvg.startsWith('data:image/')) {
-    const match = dataUrlOrSvg.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
-    if (match) {
-      const ext = match[1] === 'jpeg' ? 'jpg' : match[1] === 'svg+xml' ? 'svg' : 'png';
-      const fileName = `${prefix}_${uniqueId}.${ext}`;
-      const fullPath = path.join(FIGURE_DIR, fileName);
-      fs.writeFileSync(fullPath, Buffer.from(match[2], 'base64'));
-      return `/api/storage/figures/${fileName}`;
-    }
-  } else if (dataUrlOrSvg.trim().startsWith('<svg')) {
-    const fileName = `${prefix}_${uniqueId}.svg`;
-    const fullPath = path.join(FIGURE_DIR, fileName);
-    fs.writeFileSync(fullPath, dataUrlOrSvg, 'utf-8');
-    return `/api/storage/figures/${fileName}`;
+  if (!dataUrlOrSvg) return null;
+  if (dataUrlOrSvg.startsWith('data:image/') || dataUrlOrSvg.trim().startsWith('<svg')) {
+    return dataUrlOrSvg;
   }
   return dataUrlOrSvg;
 }
