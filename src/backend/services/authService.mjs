@@ -83,6 +83,28 @@ export function verifyJwt(token) {
 }
 
 /**
+ * Tự động gia hạn JWT Token (Sliding Session) nếu thời hạn còn lại nhỏ hơn 60 ngày
+ * giúp học sinh đang làm bài hoặc học tập KHÔNG BAO GIỜ bị hết phiên giữa chừng.
+ */
+export function maybeRefreshJwt(token, user) {
+  if (!token || !user) return null;
+  const decoded = verifyJwt(token);
+  if (!decoded) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const remainingSec = (decoded.exp || 0) - nowSec;
+  const sixtyDaysSec = 60 * 24 * 3600;
+  if (remainingSec < sixtyDaysSec) {
+    return signJwt({
+      userId: user.id,
+      username: user.username,
+      role: user.role,
+      fullName: user.fullName,
+    });
+  }
+  return null;
+}
+
+/**
  * Đăng nhập bằng username (hoặc Họ tên / Biệt danh) & password
  */
 export function loginUser(username, password, clientMeta = {}) {

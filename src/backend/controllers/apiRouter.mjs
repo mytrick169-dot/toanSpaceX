@@ -8,6 +8,7 @@ import {
   hashPassword,
   verifyPassword,
   sanitizeUser,
+  maybeRefreshJwt,
 } from '../services/authService.mjs';
 import { requireAuth, requireAdmin, authenticateRequest } from '../middlewares/authMiddleware.mjs';
 import {
@@ -17,6 +18,20 @@ import {
   deleteStorageFile,
   saveFigureDataUrl,
 } from '../services/storageService.mjs';
+import {
+  exportDatabaseBuffer,
+  restoreDatabaseFromBuffer,
+  createLocalSnapshot,
+  restoreFromLocalSnapshot,
+  getBackupSystemStatus,
+  saveCloudBackupConfig,
+  pushBackupToCloud,
+  scheduleCloudBackup,
+} from '../services/dbBackupService.mjs';
+import {
+  restoreAllMissingCurriculumItems,
+  ensureHk1AndRelinkOrphans,
+} from '../db/seed.mjs';
 import {
   checkGeminiStatus,
   processPdfWithAiEngine,
@@ -80,13 +95,22 @@ async function readJsonBody(req) {
   });
 }
 
-function sendJson(res, statusCode, data) {
+function extractBearerToken(req) {
+  const authHeader = req.headers['authorization'] || req.headers['Authorization'] || '';
+  if (authHeader.startsWith('Bearer ')) return authHeader.slice(7).trim();
+  return '';
+}
+
+function sendJson(res, statusCode, data, autoSyncReason = null) {
   const body = JSON.stringify(data);
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
   });
   res.end(body);
+  if (autoSyncReason && statusCode >= 200 && statusCode < 300) {
+    scheduleCloudBackup(autoSyncReason);
+  }
 }
 
 /**
@@ -110,26 +134,115 @@ export async function handleApiRequest(req, res, urlObj) {
 
   try {
     // ========================================================================
-    // 0. SAO LƯU CƠ SỞ DỮ LIỆU SQLITE TRỰC TIẾP (/api/admin/system/export-db)
+    // 0. TRUNG TÂM BẢO VỆ, SAO LƯU & KHÔI PHỤC CƠ SỞ DỮ LIỆU (/api/admin/system/*)
     // ========================================================================
     if (pathname === '/api/admin/system/export-db' && method === 'GET') {
       requireAdmin(req);
-      try {
-        db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
-      } catch {
-        // ignore
-      }
-      const examCount = db.prepare('SELECT COUNT(*) as c FROM exams').get()?.c || 0;
-      const questionCount = db.prepare('SELECT COUNT(*) as c FROM questions').get()?.c || 0;
-      const dbBuf = fs.readFileSync(ENV.DATABASE_PATH);
+      const { buffer, stats } = exportDatabaseBuffer();
       res.writeHead(200, {
         'Content-Type': 'application/octet-stream',
-        'Content-Length': dbBuf.length,
-        'Content-Disposition': 'attachment; filename="spacexmath.db"',
-        'X-Exam-Count': String(examCount),
-        'X-Question-Count': String(questionCount),
+        'Content-Length': buffer.length,
+        'Content-Disposition': `attachment; filename="spacexmath_backup_${new Date().toISOString().slice(0, 10)}.db"`,
+        'X-Exam-Count': String(stats.totalExams),
+        'X-Question-Count': String(stats.questions),
+        'X-Student-Count': String(stats.students),
       });
-      return res.end(dbBuf);
+      return res.end(buffer);
+    }
+
+    if (pathname === '/api/admin/system/backup-status' && method === 'GET') {
+      requireAdmin(req);
+      return sendJson(res, 200, getBackupSystemStatus());
+    }
+
+    if (pathname === '/api/admin/system/snapshot' && method === 'POST') {
+      requireAdmin(req);
+      const snap = createLocalSnapshot('manual');
+      const cloudRes = await pushBackupToCloud('manual', false);
+      return sendJson(res, 200, {
+        message: cloudRes.synced
+          ? 'Đã tạo bản sao lưu trên máy chủ và đồng bộ an toàn lên Đám mây!'
+          : 'Đã tạo bản sao lưu Snapshot an toàn trên máy chủ!',
+        snapshot: snap,
+        cloud: cloudRes,
+        status: getBackupSystemStatus(),
+      });
+    }
+
+    if (pathname === '/api/admin/system/restore-snapshot' && method === 'POST') {
+      requireAdmin(req);
+      const body = await readJsonBody(req);
+      const restored = restoreFromLocalSnapshot(body.fileName);
+      ensureHk1AndRelinkOrphans();
+      return sendJson(res, 200, {
+        message: `Đã khôi phục thành công CSDL từ bản sao lưu (${restored.stats.totalExams} đề thi, ${restored.stats.students} học sinh)!`,
+        stats: restored.stats,
+      }, 'restore_snapshot');
+    }
+
+    if (pathname === '/api/admin/system/restore-db' && method === 'POST') {
+      requireAdmin(req);
+      const body = await readJsonBody(req);
+      if (!body.dbBase64) {
+        return sendJson(res, 400, { error: 'Vui lòng chọn file sao lưu .db hoặc .db.gz cần khôi phục.' });
+      }
+      const rawBase64 = String(body.dbBase64).replace(/^data:[^;]+;base64,/, '');
+      const buf = Buffer.from(rawBase64, 'base64');
+      const restored = restoreDatabaseFromBuffer(buf, 'upload_restore');
+      ensureHk1AndRelinkOrphans();
+      return sendJson(res, 200, {
+        message: `Đã khôi phục toàn bộ cơ sở dữ liệu thành công (${restored.stats.totalExams} đề thi, ${restored.stats.questions} câu hỏi, ${restored.stats.students} học sinh)!`,
+        stats: restored.stats,
+      }, 'restore_upload');
+    }
+
+    if (pathname === '/api/admin/system/cloud-backup-config' && method === 'PUT') {
+      requireAdmin(req);
+      const body = await readJsonBody(req);
+      const cfg = saveCloudBackupConfig({
+        token: body.token,
+        repo: body.repo,
+        branch: body.branch,
+      });
+      let syncResult = null;
+      if (cfg.configured) {
+        syncResult = await pushBackupToCloud('config_save', Boolean(body.force));
+      }
+      return sendJson(res, 200, {
+        message: syncResult?.synced
+          ? 'Đã lưu cấu hình và đồng bộ CSDL lên GitHub Đám mây thành công!'
+          : syncResult?.error
+          ? `Đã lưu cấu hình nhưng đồng bộ thử báo lỗi: ${syncResult.error}`
+          : 'Đã lưu cấu hình Sao lưu Đám mây.',
+        syncResult,
+        status: getBackupSystemStatus(),
+      });
+    }
+
+    if (pathname === '/api/admin/system/cloud-sync-now' && method === 'POST') {
+      requireAdmin(req);
+      const body = await readJsonBody(req).catch(() => ({}));
+      const syncResult = await pushBackupToCloud('manual_cloud', Boolean(body.force));
+      if (!syncResult.synced && syncResult.error) {
+        return sendJson(res, 400, { error: `Đồng bộ Đám mây thất bại: ${syncResult.error}` });
+      }
+      return sendJson(res, 200, {
+        message: syncResult.synced
+          ? 'Đã đồng bộ toàn bộ Cơ sở dữ liệu lên Đám mây thành công!'
+          : syncResult.reason || 'Đã kiểm tra đồng bộ Đám mây.',
+        syncResult,
+        status: getBackupSystemStatus(),
+      });
+    }
+
+    if (pathname === '/api/admin/curriculum/restore-default' && method === 'POST') {
+      requireAdmin(req);
+      createLocalSnapshot('before_curriculum_restore');
+      const resInfo = restoreAllMissingCurriculumItems();
+      return sendJson(res, 200, {
+        message: `Đã khôi phục ${resInfo.restoredCount} mục bài học bị xóa và gắn lại ${resInfo.relinkedExams} đề thi về đúng vị trí!`,
+        ...resInfo,
+      }, 'curriculum_restore');
     }
 
     // ========================================================================
@@ -206,21 +319,24 @@ export async function handleApiRequest(req, res, urlObj) {
 
     if (pathname === '/api/user/heartbeat' && method === 'POST') {
       const auth = authenticateRequest(req);
+      let refreshedToken = null;
       if (auth) {
         recordHeartbeat(auth.id);
+        refreshedToken = maybeRefreshJwt(extractBearerToken(req), auth);
       }
-      return sendJson(res, 200, { ok: true });
+      return sendJson(res, 200, { ok: true, refreshedToken });
     }
 
     if (pathname === '/api/auth/register' && method === 'POST') {
       const body = await readJsonBody(req);
       const result = registerStudent(body);
-      return sendJson(res, 201, result);
+      return sendJson(res, 201, result, 'student_register');
     }
 
     if (pathname === '/api/auth/me' && method === 'GET') {
       const user = requireAuth(req);
-      return sendJson(res, 200, { user });
+      const refreshedToken = maybeRefreshJwt(extractBearerToken(req), user);
+      return sendJson(res, 200, { user, refreshedToken });
     }
 
     // Quên mật khẩu - Bước 1: Học sinh nhập Username + Mã VIP do Giáo viên cấp
@@ -295,8 +411,12 @@ export async function handleApiRequest(req, res, urlObj) {
     // ========================================================================
     if (pathname === '/api/curriculum' && method === 'GET') {
       const subjects = db.prepare('SELECT * FROM subjects ORDER BY order_index ASC, id ASC').all();
-      const chapters = db.prepare('SELECT * FROM chapters ORDER BY order_index ASC, id ASC').all();
-      const lessons = db.prepare('SELECT * FROM lessons ORDER BY order_index ASC, id ASC').all();
+      const chapters = db
+        .prepare('SELECT * FROM chapters WHERE COALESCE(is_deleted, 0) = 0 ORDER BY order_index ASC, id ASC')
+        .all();
+      const lessons = db
+        .prepare('SELECT * FROM lessons WHERE COALESCE(is_deleted, 0) = 0 ORDER BY order_index ASC, id ASC')
+        .all();
       const examCounts = db
         .prepare(
           `SELECT lesson_id, chapter_id, exam_type, COUNT(*) as count
@@ -357,10 +477,10 @@ export async function handleApiRequest(req, res, urlObj) {
         )
         .get().c;
       const totalPracticeSets = db
-        .prepare("SELECT COUNT(*) as c FROM exams WHERE exam_type = 'PRACTICE'")
+        .prepare("SELECT COUNT(*) as c FROM exams WHERE exam_type = 'PRACTICE' AND status != 'TRASHED'")
         .get().c;
       const totalExams = db
-        .prepare("SELECT COUNT(*) as c FROM exams WHERE exam_type = 'EXAM'")
+        .prepare("SELECT COUNT(*) as c FROM exams WHERE exam_type = 'EXAM' AND status != 'TRASHED'")
         .get().c;
       const totalSubmissions = db
         .prepare("SELECT COUNT(*) as c FROM exam_attempts WHERE status IN ('SUBMITTED', 'AUTO_SUBMITTED')")
@@ -768,8 +888,20 @@ export async function handleApiRequest(req, res, urlObj) {
         return sendJson(res, 200, { message: 'Đã cập nhật chương học.' });
       }
       if (method === 'DELETE') {
-        db.prepare('DELETE FROM chapters WHERE id = ?').run(chId);
-        return sendJson(res, 200, { message: 'Đã xóa chương học.' });
+        const attachedExams = db
+          .prepare("SELECT COUNT(*) as c FROM exams WHERE chapter_id = ? AND status != 'TRASHED'")
+          .get(chId)?.c || 0;
+        if (attachedExams > 0) {
+          return sendJson(res, 409, {
+            error: `Không thể xóa Chương này vì đang chứa ${attachedExams} bộ đề thi! Hệ thống đã khóa để bảo vệ dữ liệu không bị mất.`,
+          });
+        }
+        createLocalSnapshot(`before_del_chapter_${chId}`);
+        db.prepare('UPDATE chapters SET is_deleted = 1 WHERE id = ?').run(chId);
+        db.prepare('UPDATE lessons SET is_deleted = 1 WHERE chapter_id = ?').run(chId);
+        return sendJson(res, 200, {
+          message: 'Đã chuyển chương học vào kho lưu trữ (có thể bấm "Khôi phục bài học đã xóa" để lấy lại bất cứ lúc nào).',
+        }, 'delete_chapter');
       }
     }
 
@@ -777,9 +909,9 @@ export async function handleApiRequest(req, res, urlObj) {
       requireAdmin(req);
       const b = await readJsonBody(req);
       const info = db
-        .prepare('INSERT INTO lessons (chapter_id, name, description, order_index) VALUES (?, ?, ?, ?)')
+        .prepare('INSERT INTO lessons (chapter_id, name, description, order_index, is_deleted) VALUES (?, ?, ?, ?, 0)')
         .run(Number(b.chapterId), b.name, b.description || '', Number(b.orderIndex || 1));
-      return sendJson(res, 201, { id: Number(info.lastInsertRowid), message: 'Đã thêm bài học mới.' });
+      return sendJson(res, 201, { id: Number(info.lastInsertRowid), message: 'Đã thêm bài học mới.' }, 'add_lesson');
     }
 
     const lessonIdMatch = pathname.match(/^\/api\/admin\/lessons\/(\d+)$/);
@@ -794,11 +926,22 @@ export async function handleApiRequest(req, res, urlObj) {
           Number(b.orderIndex || 1),
           lId
         );
-        return sendJson(res, 200, { message: 'Đã cập nhật bài học.' });
+        return sendJson(res, 200, { message: 'Đã cập nhật bài học.' }, 'update_lesson');
       }
       if (method === 'DELETE') {
-        db.prepare('DELETE FROM lessons WHERE id = ?').run(lId);
-        return sendJson(res, 200, { message: 'Đã xóa bài học.' });
+        const attachedExams = db
+          .prepare("SELECT COUNT(*) as c FROM exams WHERE lesson_id = ? AND status != 'TRASHED'")
+          .get(lId)?.c || 0;
+        if (attachedExams > 0) {
+          return sendJson(res, 409, {
+            error: `Không thể xóa mục bài học này vì đang có ${attachedExams} bộ đề thi gắn bên trong! Hệ thống đã chặn để tránh mất đề thi của thầy.`,
+          });
+        }
+        createLocalSnapshot(`before_del_lesson_${lId}`);
+        db.prepare('UPDATE lessons SET is_deleted = 1 WHERE id = ?').run(lId);
+        return sendJson(res, 200, {
+          message: 'Đã ẩn bài học này (thầy có thể bấm nút "♻️ Khôi phục bài học đã xóa" để lấy lại bất cứ lúc nào).',
+        }, 'delete_lesson');
       }
     }
 
@@ -956,7 +1099,7 @@ export async function handleApiRequest(req, res, urlObj) {
         pdfDocumentId: pdfDocId,
         aiEngine: aiResult.ai_engine,
         exam: createdExam,
-      });
+      }, 'upload_pdf');
     }
 
     // Nhập trực tiếp kết quả JSON từ Gemini Web (Dành cho tài khoản Gemini cá nhân của giáo viên)
@@ -1051,7 +1194,7 @@ export async function handleApiRequest(req, res, urlObj) {
         message: `Đã tạo đề thi thành công với ${normalized.questions.length} câu hỏi từ Gemini Web!`,
         pdfDocumentId: pdfDocId,
         exam: createdExam,
-      });
+      }, 'import_json');
     }
 
     // Quản lý danh sách file PDF gốc (/api/admin/pdfs)
@@ -1224,7 +1367,7 @@ export async function handleApiRequest(req, res, urlObj) {
       return sendJson(res, 201, {
         message: 'Đã tạo đề thi thành công.',
         exam: getExamFullDetailForAdmin(newExamId)
-      });
+      }, 'create_exam');
     }
 
     const adminExamMatch = pathname.match(/^\/api\/admin\/exams\/(\d+)$/);
@@ -1314,13 +1457,47 @@ export async function handleApiRequest(req, res, urlObj) {
               ? 'Đã xuất bản công khai đề thi cho học sinh làm bài!'
               : 'Đã lưu cập nhật thông tin đề thi.',
           exam: getExamFullDetailForAdmin(examId),
-        });
+        }, 'update_exam');
       }
 
       if (method === 'DELETE') {
-        db.prepare('DELETE FROM exams WHERE id = ?').run(examId);
-        return sendJson(res, 200, { message: 'Đã xóa đề thi thành công.' });
+        const isPermanent = urlObj.searchParams.get('permanent') === 'true';
+        const existing = db.prepare('SELECT id, status, title FROM exams WHERE id = ?').get(examId);
+        if (!existing) return sendJson(res, 404, { error: 'Không tìm thấy đề thi.' });
+
+        createLocalSnapshot(`before_del_exam_${examId}`);
+        if (isPermanent && existing.status === 'TRASHED') {
+          db.prepare('DELETE FROM exams WHERE id = ?').run(examId);
+          return sendJson(res, 200, { message: `Đã xóa vĩnh viễn đề "${existing.title}" khỏi Thùng rác.` }, 'purge_exam');
+        }
+        // Soft Delete: đưa vào Thùng rác, giữ nguyên 100% câu hỏi + điểm học sinh
+        db.prepare("UPDATE exams SET status = 'TRASHED', deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ?").run(
+          examId
+        );
+        return sendJson(res, 200, {
+          message: `Đã chuyển đề "${existing.title}" vào Thùng rác (có thể khôi phục lại nguyên vẹn bất cứ lúc nào).`,
+          trashed: true,
+        }, 'trash_exam');
       }
+    }
+
+    const restoreExamMatch = pathname.match(/^\/api\/admin\/exams\/(\d+)\/restore$/);
+    if (restoreExamMatch && method === 'POST') {
+      requireAdmin(req);
+      const examId = Number(restoreExamMatch[1]);
+      const existing = db.prepare('SELECT * FROM exams WHERE id = ?').get(examId);
+      if (!existing) return sendJson(res, 404, { error: 'Không tìm thấy đề thi cần khôi phục.' });
+      db.prepare("UPDATE exams SET status = 'PUBLISHED', deleted_at = NULL, updated_at = datetime('now') WHERE id = ?").run(
+        examId
+      );
+      if (existing.lesson_id) {
+        db.prepare('UPDATE lessons SET is_deleted = 0 WHERE id = ?').run(existing.lesson_id);
+      }
+      ensureHk1AndRelinkOrphans();
+      return sendJson(res, 200, {
+        message: `Đã khôi phục thành công đề "${existing.title}" kèm toàn bộ câu hỏi và điểm số!`,
+        exam: getExamFullDetailForAdmin(examId),
+      }, 'restore_exam');
     }
 
     const reparseExamMatch = pathname.match(/^\/api\/admin\/exams\/(\d+)\/reparse$/);
@@ -1463,7 +1640,7 @@ export async function handleApiRequest(req, res, urlObj) {
       return sendJson(res, 201, {
         message: 'Đã thêm câu hỏi mới vào đề thi.',
         exam: getExamFullDetailForAdmin(examId),
-      });
+      }, 'add_question');
     }
 
     const adminQuestionMatch = pathname.match(/^\/api\/admin\/questions\/(\d+)$/);
@@ -1524,16 +1701,17 @@ export async function handleApiRequest(req, res, urlObj) {
         return sendJson(res, 200, {
           message: 'Đã lưu cập nhật và xác nhận câu hỏi thành công!',
           exam: getExamFullDetailForAdmin(existingQ.exam_id),
-        });
+        }, 'update_question');
       }
 
       if (method === 'DELETE') {
+        createLocalSnapshot(`before_del_q_${qId}`);
         db.prepare('DELETE FROM questions WHERE id = ?').run(qId);
         recalculateExamTotalPoints(existingQ.exam_id);
         return sendJson(res, 200, {
           message: 'Đã xóa câu hỏi.',
           exam: getExamFullDetailForAdmin(existingQ.exam_id),
-        });
+        }, 'delete_question');
       }
     }
 
@@ -1705,7 +1883,8 @@ export async function handleApiRequest(req, res, urlObj) {
         userId: user.id,
         answers: body.answers,
       });
-      return sendJson(res, 200, resData);
+      const refreshedToken = maybeRefreshJwt(extractBearerToken(req), user);
+      return sendJson(res, 200, { ...resData, refreshedToken });
     }
 
     const submitAttemptMatch = pathname.match(/^\/api\/student\/attempts\/(\d+)\/submit$/);
@@ -1719,7 +1898,8 @@ export async function handleApiRequest(req, res, urlObj) {
         body.answers || null,
         user.id
       );
-      return sendJson(res, 200, result);
+      const refreshedToken = maybeRefreshJwt(extractBearerToken(req), user);
+      return sendJson(res, 200, { ...result, refreshedToken }, 'student_submit');
     }
 
     const resultAttemptMatch = pathname.match(/^\/api\/student\/attempts\/(\d+)\/result$/);

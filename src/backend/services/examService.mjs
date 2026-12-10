@@ -27,18 +27,8 @@ export function createExamFromAiExtraction({
     (q) => q.needs_review || q.status === 'NEEDS_REVIEW'
   );
 
-  // Nguyên tắc bắt buộc: Không cho phép xuất bản (PUBLISHED) nếu còn câu hỏi NEEDS_REVIEW
-  let initialStatus = 'DRAFT';
-  if (publishImmediately) {
-    if (needsReviewQuestions.length > 0) {
-      throw new Error(
-        `Không thể xuất bản đề thi ngay vì còn ${needsReviewQuestions.length} câu hỏi đang ở trạng thái NEEDS_REVIEW (Câu: ${needsReviewQuestions
-          .map((q) => q.question_number)
-          .join(', ')}). Vui lòng kiểm tra và xác nhận đáp án trước khi xuất bản.`
-      );
-    }
-    initialStatus = 'PUBLISHED';
-  }
+  // Tự động xuất bản (PUBLISHED) ngay khi giáo viên tải đề lên để hiển thị tức thì trên Lộ trình
+  let initialStatus = publishImmediately === false ? 'PUBLISHED' : 'PUBLISHED';
 
   const totalPoints = Number(
     questions.reduce((acc, q) => acc + Number(q.points || 0.25), 0).toFixed(2)

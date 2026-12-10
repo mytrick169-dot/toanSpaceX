@@ -26,14 +26,22 @@ async function main() {
 
     const remoteExams = Number(expRes.headers.get('x-exam-count') || 0);
     const remoteQuestions = Number(expRes.headers.get('x-question-count') || 0);
-    console.log(`[Sync Check] Database trên Cloud Render: ${remoteExams} bộ đề (${remoteQuestions} câu hỏi).`);
+    const remoteStudents = Number(expRes.headers.get('x-student-count') || 0);
+    const localStudents = db.prepare('SELECT COUNT(*) as c FROM users WHERE role_id = 2').get()?.c || 0;
+    console.log(
+      `[Sync Check] Database trên Cloud Render: ${remoteExams} bộ đề (${remoteQuestions} câu hỏi, ${remoteStudents} học sinh).`
+    );
 
-    if (remoteExams > localExams || (remoteExams === localExams && remoteQuestions > localQuestions)) {
+    if (
+      remoteExams > localExams ||
+      (remoteExams === localExams && remoteQuestions > localQuestions) ||
+      (remoteExams === localExams && remoteQuestions === localQuestions && remoteStudents > localStudents)
+    ) {
       const arrayBuf = await expRes.arrayBuffer();
       const buf = Buffer.from(arrayBuf);
-      if (buf.length > 100000) {
+      if (buf.length > 100000 && buf.subarray(0, 15).toString('utf-8') === 'SQLite format 3') {
         fs.writeFileSync('./data/spacexmath.db', buf);
-        console.log(`✅ Đã tự động tải ${remoteExams} bộ đề mới nhất từ Cloud Render về máy trước khi đồng bộ GitHub!`);
+        console.log(`✅ Đã tự động tải ${remoteExams} bộ đề & ${remoteStudents} học sinh mới nhất từ Cloud Render về máy trước khi đồng bộ GitHub!`);
       }
     } else {
       console.log(`✅ Database trên máy đang mới hơn hoặc đầy đủ hơn (${localExams} bộ đề). Sẽ đẩy bản đầy đủ này lên Cloud!`);

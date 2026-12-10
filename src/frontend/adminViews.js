@@ -598,7 +598,10 @@ export function renderAdminCurriculumView(curriculum, selectedSubjectId = null) 
             Nhấn nút <strong>"📤 Upload PDF vào phần này"</strong> tại bất kỳ dòng nào để tải file PDF đề bài & đáp án vào đúng vị trí đó.
           </p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="window.SpaceXApp.restoreDefaultCurriculum()" class="btn bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm">
+            ♻️ Khôi phục bài học đã xóa
+          </button>
           <button onclick="window.SpaceXApp.openAddChapterModal()" class="btn btn-primary">
             + Thêm Chương / Chuyên đề
           </button>
@@ -686,12 +689,17 @@ export function renderAdminCurriculumView(curriculum, selectedSubjectId = null) 
                               >
                                 📤 Upload PDF vào phần này
                               </button>
-                              <button
-                                onclick="window.SpaceXApp.deleteLesson(${les.id}, '${les.name.replace(/'/g, "\\'")}')"
-                                class="text-xs text-red-600 hover:underline font-medium px-2"
-                              >
-                                Xóa
-                              </button>
+                              ${
+                                (les.totalSets || 0) > 0
+                                  ? `<span class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2 py-1 font-semibold ml-2" title="Đã khóa nút xóa vì mục này đang có bộ đề thi">🔒 Đã bảo vệ</span>`
+                                  : `<button
+                                      onclick="window.SpaceXApp.deleteLesson(${les.id}, '${les.name.replace(/'/g, "\\'")}')"
+                                      class="text-xs text-slate-400 hover:text-red-600 hover:underline font-medium px-2 ml-2"
+                                      title="Ẩn mục bài học trống này (có thể khôi phục lại)"
+                                    >
+                                      Ẩn mục
+                                    </button>`
+                              }
                             </div>
                           </div>
                         `
@@ -1107,18 +1115,24 @@ export function renderAdminPdfsView(pdfs = [], exams = []) {
  * 16. TRANG QUẢN LÝ ĐỀ THI (#/admin/exams)
  */
 export function renderAdminExamsView(exams = []) {
+  const activeExams = exams.filter((ex) => ex.status !== 'TRASHED');
+  const trashedExams = exams.filter((ex) => ex.status === 'TRASHED');
+
   return `
     <div class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-slate-900">Quản lý Đề thi & Bộ bài tập</h1>
+          <h1 class="text-2xl font-bold text-slate-900">Quản lý Đề thi & Bộ bài tập (${activeExams.length} đề)</h1>
           <p class="text-sm text-slate-500 mt-1">
-            Kiểm duyệt câu hỏi AI trích xuất, chỉnh sửa đáp án, thiết lập điểm số, ẩn/công khai đề thi và xem thống kê.
+            Kiểm duyệt câu hỏi AI trích xuất, chỉnh sửa đáp án, thiết lập điểm số, ẩn/công khai đề thi và bảo vệ dữ liệu an toàn.
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <button onclick="window.SpaceXApp.openBackupCenterModal()" class="btn bg-emerald-600 hover:bg-emerald-700 text-white">
+            🛡️ Bảo vệ & Khôi phục CSDL
+          </button>
           <button onclick="window.SpaceXApp.downloadDatabaseBackup()" class="btn btn-secondary">
-            💾 Sao lưu Toàn bộ Đề thi (.db)
+            💾 Tải sao lưu (.db)
           </button>
           <button onclick="window.SpaceXApp.navigate('#/admin/pdf-upload')" class="btn btn-primary">
             + Tạo đề mới từ PDF bằng AI
@@ -1127,7 +1141,7 @@ export function renderAdminExamsView(exams = []) {
       </div>
 
       <div class="grid grid-cols-1 gap-4">
-        ${exams
+        ${activeExams
           .map((ex) => {
             const statusBadge =
               ex.status === 'PUBLISHED'
@@ -1135,6 +1149,8 @@ export function renderAdminExamsView(exams = []) {
                 : ex.status === 'DRAFT'
                 ? `<span class="badge badge-warning">📝 Bản nháp / Chờ xác nhận (DRAFT)</span>`
                 : `<span class="badge badge-neutral">🙈 Đang ẩn (HIDDEN)</span>`;
+
+            const safeTitle = String(ex.title || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
 
             return `
               <div class="card p-5 flex flex-wrap items-center justify-between gap-4 ${
@@ -1179,8 +1195,8 @@ export function renderAdminExamsView(exams = []) {
                            🙈 Tạm ẩn đề
                          </button>`
                   }
-                  <button onclick="window.SpaceXApp.deleteExam(${ex.id}, '${ex.title}')" class="btn bg-red-50 text-red-600 hover:bg-red-100 text-xs">
-                    🗑️ Xóa
+                  <button onclick="window.SpaceXApp.deleteExam(${ex.id}, '${safeTitle}')" class="btn bg-red-50 text-red-600 hover:bg-red-100 text-xs">
+                    🗑️ Đưa vào Thùng rác
                   </button>
                 </div>
               </div>
@@ -1188,6 +1204,48 @@ export function renderAdminExamsView(exams = []) {
           })
           .join('')}
       </div>
+
+      ${
+        trashedExams.length > 0
+          ? `
+        <div class="card p-5 border-2 border-amber-300 bg-amber-50/40 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-bold text-amber-900">🗑️ Thùng rác Đề thi (${trashedExams.length} đề đã xóa tạm)</h2>
+              <p class="text-xs text-amber-800 mt-0.5">
+                Các đề bị xóa được giữ an toàn tại đây (còn nguyên 100% câu hỏi, hình vẽ & điểm thi học sinh). Bấm "Khôi phục ngay" nếu thầy lỡ tay xóa nhầm.
+              </p>
+            </div>
+          </div>
+          <div class="space-y-2.5">
+            ${trashedExams
+              .map((ex) => {
+                const safeTitle = String(ex.title || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                return `
+                  <div class="bg-white rounded-xl border border-amber-200 p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div class="font-bold text-sm text-slate-900">${ex.title}</div>
+                      <div class="text-xs text-slate-500 mt-0.5">
+                        ${ex.question_count} câu hỏi • ${ex.submission_count} lượt nộp bài • Xóa lúc: ${ex.deleted_at || 'gần đây'}
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <button onclick="window.SpaceXApp.restoreExam(${ex.id})" class="btn bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                        ♻️ Khôi phục ngay
+                      </button>
+                      <button onclick="window.SpaceXApp.deleteExamPermanent(${ex.id}, '${safeTitle}')" class="btn bg-red-50 text-red-600 hover:bg-red-100 text-xs">
+                        Xóa vĩnh viễn
+                      </button>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+      `
+          : ''
+      }
     </div>
   `;
 }

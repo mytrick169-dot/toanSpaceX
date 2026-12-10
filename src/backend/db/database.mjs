@@ -10,23 +10,62 @@ const PROJECT_ROOT = path.resolve(__dirname, '..', '..', '..');
 
 let dbInstance = null;
 
+export function getResolvedDbPath() {
+  return path.isAbsolute(ENV.DATABASE_PATH)
+    ? ENV.DATABASE_PATH
+    : path.resolve(PROJECT_ROOT, ENV.DATABASE_PATH);
+}
+
+export function getSeedDbPath() {
+  return path.resolve(PROJECT_ROOT, 'data', 'spacexmath.db');
+}
+
 /**
- * Khởi tạo và trả về kết nối Database chuẩn hóa (14 bảng cốt lõi + bảng phụ trợ)
+ * Đóng kết nối DB hiện tại (phục vụ khôi phục hoặc ghi đè file DB an toàn)
+ */
+export function resetDbConnection() {
+  if (dbInstance) {
+    try {
+      dbInstance.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    } catch {
+      // ignore
+    }
+    try {
+      dbInstance.close();
+    } catch {
+      // ignore
+    }
+    dbInstance = null;
+  }
+}
+
+/**
+ * Khởi tạo và trả về kết nối Database chuẩn hóa với cơ chế chống mất dữ liệu & tự kiểm tra toàn vẹn
  */
 export function getDb() {
   if (dbInstance) return dbInstance;
 
-  const resolvedDbPath = path.isAbsolute(ENV.DATABASE_PATH)
-    ? ENV.DATABASE_PATH
-    : path.resolve(PROJECT_ROOT, ENV.DATABASE_PATH);
-
+  const resolvedDbPath = getResolvedDbPath();
   const dbDir = path.dirname(resolvedDbPath);
   if (!fs.existsSync(dbDir)) {
     fs.mkdirSync(dbDir, { recursive: true });
   }
 
+  // Nếu DATABASE_PATH trỏ tới ổ đĩa cố định (Persistent Disk) còn trống,
+  // tự động sao chép bản cơ sở dữ liệu gốc (chứa sẵn đề thi & học sinh) sang ngay lần khởi động đầu tiên
+  const seedDbPath = getSeedDbPath();
+  if (
+    resolvedDbPath !== seedDbPath &&
+    (!fs.existsSync(resolvedDbPath) || fs.statSync(resolvedDbPath).size < 4096) &&
+    fs.existsSync(seedDbPath) &&
+    fs.statSync(seedDbPath).size > 4096
+  ) {
+    fs.copyFileSync(seedDbPath, resolvedDbPath);
+    console.log(`[DB Bootstrap] Đã tự động chép cơ sở dữ liệu gốc sang ổ đĩa cố định: ${resolvedDbPath}`);
+  }
+
   dbInstance = new DatabaseSync(resolvedDbPath);
-  dbInstance.exec('PRAGMA busy_timeout = 5000;');
+  dbInstance.exec('PRAGMA busy_timeout = 10000;');
   try {
     dbInstance.exec('PRAGMA wal_checkpoint(TRUNCATE);');
     dbInstance.exec('PRAGMA journal_mode = DELETE;');
@@ -34,8 +73,18 @@ export function getDb() {
     // Fallback if another process still holds a shared WAL lock
   }
   dbInstance.exec('PRAGMA synchronous = FULL;');
-
   dbInstance.exec('PRAGMA foreign_keys = ON;');
+
+  // Tự kiểm tra tính toàn vẹn của SQLite (quick_check)
+  try {
+    const check = dbInstance.prepare('PRAGMA quick_check;').get();
+    const status = check ? Object.values(check)[0] : 'ok';
+    if (String(status).toLowerCase() !== 'ok') {
+      console.error(`[DB Integrity Warning] Phát hiện bất thường SQLite: ${status}`);
+    }
+  } catch (e) {
+    console.error('[DB Integrity Warning]:', e.message);
+  }
 
   initSchema(dbInstance);
   return dbInstance;
@@ -329,14 +378,17 @@ function initSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_activity_logs_user ON student_activity_logs(user_id);
   `);
 
-  // Migrations an toàn cho Database đang chạy
+  // Migrations an toàn cho Database đang chạy (Bảo vệ chống xóa nhầm + Thùng rác)
   const migrations = [
     `ALTER TABLE users ADD COLUMN plain_password TEXT;`,
     `ALTER TABLE users ADD COLUMN last_login_at TEXT;`,
     `ALTER TABLE users ADD COLUMN last_logout_at TEXT;`,
     `ALTER TABLE users ADD COLUMN last_seen_at TEXT;`,
     `ALTER TABLE users ADD COLUMN total_online_seconds INTEGER DEFAULT 0;`,
-    `ALTER TABLE learning_activities ADD COLUMN online_seconds_today INTEGER DEFAULT 0;`
+    `ALTER TABLE learning_activities ADD COLUMN online_seconds_today INTEGER DEFAULT 0;`,
+    `ALTER TABLE chapters ADD COLUMN is_deleted INTEGER DEFAULT 0;`,
+    `ALTER TABLE lessons ADD COLUMN is_deleted INTEGER DEFAULT 0;`,
+    `ALTER TABLE exams ADD COLUMN deleted_at TEXT;`
   ];
   for (const m of migrations) {
     try {

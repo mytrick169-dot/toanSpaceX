@@ -207,11 +207,11 @@ export const TOAN_12_CURRICULUM_DATA = [
   },
   {
     name: 'ÔN TẬP CUỐI HỌC KÌ I',
-    description: 'Hệ thống 19 Đề thi Ôn tập Cuối Học kì 1 Toán 12',
+    description: 'Hệ thống 24 Đề thi Ôn tập Cuối Học kì 1 Toán 12',
     groups: [
       {
         groupName: 'ÔN TẬP CUỐI HỌC KÌ I',
-        items: Array.from({ length: 19 }, (_, i) => `ĐỀ THI CUỐI HỌC KÌ 1 - ĐỀ SỐ ${i + 1}`),
+        items: Array.from({ length: 24 }, (_, i) => `ĐỀ THI CUỐI HỌC KÌ 1 - ĐỀ SỐ ${i + 1}`),
       },
     ],
   },
@@ -428,7 +428,10 @@ export function ensureSeedData() {
   // 3. Đảm bảo cây chương trình Toán 11 chuẩn 13 Chương / Chuyên đề đã được nạp
   ensureToan11Curriculum();
 
-  // 4. Đảm bảo kho 20 mã VIP khôi phục mật khẩu cho học sinh đã được khởi tạo
+  // 4. Đảm bảo Chương 6 (Ôn tập cuối HK1 Toán 12) luôn đủ 24 đề & tự động gắn lại đề thi mồ côi
+  ensureHk1AndRelinkOrphans();
+
+  // 5. Đảm bảo kho 20 mã VIP khôi phục mật khẩu cho học sinh đã được khởi tạo
   ensureVipCodes(DEFAULT_VIP_CODE_COUNT);
 }
 
@@ -580,4 +583,160 @@ export function ensureToan11Curriculum() {
       db.exec('PRAGMA foreign_keys = ON;');
     }
   }
+}
+
+/**
+ * Đảm bảo Chương 6 (ÔN TẬP CUỐI HỌC KÌ I - Toán 12) luôn có đủ 24 đề (ĐỀ SỐ 1 -> ĐỀ SỐ 24)
+ * đồng thời tự động gắn lại các bộ đề bị mồ côi (lesson_id IS NULL) về đúng ô bài học.
+ */
+export function ensureHk1AndRelinkOrphans() {
+  const db = getDb();
+  const ch6 = db.prepare('SELECT * FROM chapters WHERE id = 6').get();
+  if (!ch6) return { restoredLessons: 0, relinkedExams: 0 };
+
+  db.prepare(
+    "UPDATE chapters SET description = 'Hệ thống 24 Đề thi Ôn tập Cuối Học kì 1 Toán 12', is_deleted = 0 WHERE id = 6"
+  ).run();
+
+  let restoredLessons = 0;
+  for (let i = 1; i <= 24; i++) {
+    const targetName = `ĐỀ THI CUỐI HỌC KÌ 1 - ĐỀ SỐ ${i}`;
+    const existing = db
+      .prepare('SELECT id, is_deleted, order_index FROM lessons WHERE chapter_id = 6 AND UPPER(TRIM(name)) = UPPER(?)')
+      .get(targetName);
+
+    if (existing) {
+      if (existing.is_deleted || existing.order_index !== i) {
+        db.prepare('UPDATE lessons SET is_deleted = 0, order_index = ?, description = ? WHERE id = ?').run(
+          i,
+          'ÔN TẬP CUỐI HỌC KÌ I',
+          existing.id
+        );
+        if (existing.is_deleted) restoredLessons++;
+      }
+    } else {
+      // Ưu tiên khôi phục đúng ID gốc (85..103 cho Đề 1..19), và 2001..2005 cho Đề 20..24 để không trùng Chương 7
+      const preferredId = i <= 19 ? 84 + i : 2000 + (i - 19);
+      const idOccupied = db.prepare('SELECT id FROM lessons WHERE id = ?').get(preferredId);
+      if (!idOccupied) {
+        db.prepare(
+          'INSERT INTO lessons (id, chapter_id, name, description, order_index, is_deleted) VALUES (?, 6, ?, ?, ?, 0)'
+        ).run(preferredId, targetName, 'ÔN TẬP CUỐI HỌC KÌ I', i);
+      } else {
+        db.prepare(
+          'INSERT INTO lessons (chapter_id, name, description, order_index, is_deleted) VALUES (6, ?, ?, ?, 0)'
+        ).run(targetName, 'ÔN TẬP CUỐI HỌC KÌ I', i);
+      }
+      restoredLessons++;
+    }
+  }
+
+  // Tự động gắn lại các đề thi (và pdf_documents) bị mồ côi lesson_id IS NULL về đúng bài học theo tên đề
+  const relinkedExams = relinkOrphanExams(db);
+  return { restoredLessons, relinkedExams };
+}
+
+/**
+ * Tự động tìm và gắn lại các đề thi bị mất liên kết lesson_id (do lỡ tay xóa dòng bài học)
+ */
+export function relinkOrphanExams(dbObj = null) {
+  const db = dbObj || getDb();
+  const orphanExams = db
+    .prepare(
+      `SELECT e.id, e.title, e.chapter_id, e.pdf_document_id
+       FROM exams e
+       LEFT JOIN lessons l ON e.lesson_id = l.id
+       WHERE e.status != 'TRASHED'
+         AND (e.lesson_id IS NULL OR l.id IS NULL OR COALESCE(l.is_deleted, 0) = 1)`
+    )
+    .all();
+
+  if (orphanExams.length === 0) return 0;
+
+  const allLessons = db
+    .prepare('SELECT id, chapter_id, name FROM lessons WHERE COALESCE(is_deleted, 0) = 0')
+    .all();
+
+  let count = 0;
+  for (const ex of orphanExams) {
+    const titleUpper = String(ex.title || '').toUpperCase();
+    // Ưu tiên khớp chính xác số đề trong Chương 6 (ĐỀ SỐ X)
+    let matched = null;
+    const deNumMatch = titleUpper.match(/ĐỀ\s*(?:THI\s*CUỐI\s*HỌC\s*KÌ\s*1\s*-\s*)?ĐỀ\s*SỐ\s*(\d+)/);
+    if (deNumMatch && Number(ex.chapter_id) === 6) {
+      const target = `ĐỀ THI CUỐI HỌC KÌ 1 - ĐỀ SỐ ${Number(deNumMatch[1])}`;
+      matched = allLessons.find((l) => l.chapter_id === 6 && l.name.toUpperCase() === target);
+    }
+    if (!matched) {
+      // Khớp tên bài học trong cùng chương
+      const candidates = allLessons
+        .filter((l) => !ex.chapter_id || Number(l.chapter_id) === Number(ex.chapter_id))
+        .sort((a, b) => b.name.length - a.name.length);
+      matched = candidates.find((l) => titleUpper.includes(l.name.toUpperCase()));
+    }
+
+    if (matched) {
+      db.prepare('UPDATE exams SET chapter_id = ?, lesson_id = ? WHERE id = ?').run(
+        matched.chapter_id,
+        matched.id,
+        ex.id
+      );
+      if (ex.pdf_document_id) {
+        db.prepare('UPDATE pdf_documents SET chapter_id = ?, lesson_id = ? WHERE id = ?').run(
+          matched.chapter_id,
+          matched.id,
+          ex.pdf_document_id
+        );
+      }
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
+ * Khôi phục mọi Chương & Bài học mặc định bị xóa nhầm (không đụng chạm hay xóa dữ liệu đã có)
+ */
+export function restoreAllMissingCurriculumItems() {
+  const db = getDb();
+  let restoredCount = 0;
+
+  // 1. Bỏ cờ soft-delete cho toàn bộ chương & bài học đang bị ẩn
+  const rCh = db.prepare('UPDATE chapters SET is_deleted = 0 WHERE COALESCE(is_deleted, 0) = 1').run();
+  const rLes = db.prepare('UPDATE lessons SET is_deleted = 0 WHERE COALESCE(is_deleted, 0) = 1').run();
+  restoredCount += Number(rCh.changes || 0) + Number(rLes.changes || 0);
+
+  // 2. Đảm bảo đủ 24 đề Chương 6 & gắn lại đề mồ côi
+  const hk1 = ensureHk1AndRelinkOrphans();
+  restoredCount += hk1.restoredLessons;
+
+  // 3. Kiểm tra tất cả các chương còn lại của Toán 12 và Toán 11, chèn lại bài học nào từng bị xóa cứng
+  const restoreDataset = (dataset, chapterIdOffset) => {
+    dataset.forEach((ch, chIdx) => {
+      const chapterId = chapterIdOffset + chIdx + 1;
+      const chRow = db.prepare('SELECT id FROM chapters WHERE id = ?').get(chapterId);
+      if (!chRow) return;
+      let orderInChapter = 1;
+      for (const grp of ch.groups) {
+        for (const itemTitle of grp.items) {
+          const exists = db
+            .prepare('SELECT id FROM lessons WHERE chapter_id = ? AND UPPER(TRIM(name)) = UPPER(?)')
+            .get(chapterId, itemTitle);
+          if (!exists) {
+            db.prepare(
+              'INSERT INTO lessons (chapter_id, name, description, order_index, is_deleted) VALUES (?, ?, ?, ?, 0)'
+            ).run(chapterId, itemTitle, grp.groupName, orderInChapter);
+            restoredCount++;
+          }
+          orderInChapter++;
+        }
+      }
+    });
+  };
+
+  restoreDataset(TOAN_12_CURRICULUM_DATA, 0);
+  restoreDataset(TOAN_11_CURRICULUM_DATA, 100);
+
+  const relinkedExams = relinkOrphanExams(db);
+  return { restoredCount, relinkedExams: hk1.relinkedExams + relinkedExams };
 }

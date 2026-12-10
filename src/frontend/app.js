@@ -46,8 +46,15 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function applyRefreshedToken(token) {
+  if (token && typeof token === 'string' && token.length > 20) {
+    AppState.token = token;
+    localStorage.setItem('spacex_math_token', token);
+  }
+}
+
 /**
- * Gọi REST API Backend kèm JWT Authorization Header
+ * Gọi REST API Backend kèm JWT Authorization Header & tự động gia hạn phiên
  */
 async function apiFetch(endpoint, options = {}) {
   const headers = {
@@ -64,11 +71,23 @@ async function apiFetch(endpoint, options = {}) {
   });
 
   const data = await res.json().catch(() => ({}));
+  if (data && data.refreshedToken) {
+    applyRefreshedToken(data.refreshedToken);
+  }
+
   if (!res.ok) {
     if (res.status === 401) {
-      logout(false);
+      const inExamScreen =
+        window.location.hash.startsWith('#/student/exam-take/') ||
+        endpoint.includes('/save') ||
+        endpoint.includes('/submit');
+      if (!inExamScreen) {
+        logout(false);
+      }
     }
-    throw new Error(data.error || `Lỗi kết nối máy chủ (${res.status})`);
+    const err = new Error(data.error || `Lỗi kết nối máy chủ (${res.status})`);
+    err.status = res.status;
+    throw err;
   }
   return data;
 }
@@ -143,18 +162,24 @@ async function logout(redirect = true) {
   }
 }
 
-// Gửi Heartbeat định kỳ 45s để cập nhật trạng thái Online và thời gian học
+// Gửi Heartbeat định kỳ 45s để cập nhật trạng thái Online, thời gian học & tự động gia hạn phiên đăng nhập
 function startHeartbeatInterval() {
   setInterval(async () => {
     try {
       if (AppState.token) {
-        await fetch('/api/user/heartbeat', {
+        const res = await fetch('/api/user/heartbeat', {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${AppState.token}`,
             'Content-Type': 'application/json',
           },
         });
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          if (data.refreshedToken) {
+            applyRefreshedToken(data.refreshedToken);
+          }
+        }
       }
     } catch (e) {
       // silent
@@ -681,9 +706,11 @@ async function handleRouteChange() {
       const attemptId = Number(examTakeMatch[1]);
       const takeState = await apiFetch(`/api/student/attempts/${attemptId}/take`);
       if (takeState.attempt.status !== 'IN_PROGRESS') {
+        clearLocalExamDraft(attemptId);
         navigate(`#/student/result/${attemptId}`);
         return;
       }
+      mergeLocalExamDraftIntoTakeState(attemptId, takeState);
       AppState.activeExamTake = takeState;
       AppState.currentQuestionIdx = 0;
       renderAppShell(renderStudentExamTakeView(takeState, 0), '#/student/exams');
@@ -857,6 +884,89 @@ function startClientSyncedCountdown() {
 /**
  * Thu thập toàn bộ câu trả lời nháp hiện tại để gửi lưu hoặc chấm điểm
  */
+function getLocalExamDraftKey(attemptId) {
+  return `spacex_exam_draft_${attemptId}`;
+}
+
+function saveLocalExamDraft(attemptId, answersPayload) {
+  if (!attemptId) return;
+  try {
+    localStorage.setItem(getLocalExamDraftKey(attemptId), JSON.stringify(answersPayload));
+  } catch {
+    // ignore quota error
+  }
+}
+
+function clearLocalExamDraft(attemptId) {
+  if (!attemptId) return;
+  try {
+    localStorage.removeItem(getLocalExamDraftKey(attemptId));
+  } catch {
+    // ignore
+  }
+}
+
+function mergeLocalExamDraftIntoTakeState(attemptId, takeState) {
+  try {
+    const raw = localStorage.getItem(getLocalExamDraftKey(attemptId));
+    if (!raw) return;
+    const savedList = JSON.parse(raw);
+    if (!Array.isArray(savedList)) return;
+    const map = new Map(savedList.map((item) => [Number(item.questionId), item]));
+    for (const q of takeState.questions || []) {
+      const local = map.get(Number(q.id));
+      if (!local) continue;
+      q.studentDraft = q.studentDraft || {};
+      if (!q.studentDraft.selectedOption && local.selectedOption) {
+        q.studentDraft.selectedOption = local.selectedOption;
+        q.studentDraft.isAnswered = true;
+      }
+      if (
+        (!q.studentDraft.tfAnswers || Object.keys(q.studentDraft.tfAnswers).length === 0) &&
+        local.tfAnswers &&
+        Object.keys(local.tfAnswers).length > 0
+      ) {
+        q.studentDraft.tfAnswers = local.tfAnswers;
+        q.studentDraft.isAnswered = true;
+      }
+      if (!q.studentDraft.shortAnswer && local.shortAnswer) {
+        q.studentDraft.shortAnswer = local.shortAnswer;
+        q.studentDraft.isAnswered = true;
+      }
+      if (local.isFlagged) q.studentDraft.isFlagged = true;
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function openQuickReloginAndSubmitModal(isAutoSubmitted = false) {
+  const rememberedUser = (AppState.user?.username || localStorage.getItem('spacex_last_username') || '').replace(/"/g, '&quot;');
+  showModal(`
+    <form onsubmit="window.SpaceXApp.submitQuickReloginAndSubmit(event, ${Boolean(isAutoSubmitted)})" class="space-y-4">
+      <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-sm">
+        <strong>🛡️ Bài làm của bạn vẫn được giữ nguyên 100%!</strong><br/>
+        Phiên đăng nhập vừa hết hạn. Hãy nhập lại mật khẩu bên dưới để hệ thống <strong>tự động nộp bài ngay lập tức</strong> mà không mất bất kỳ câu nào bạn đã làm.
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Tên đăng nhập</label>
+        <input id="quick-relogin-username" type="text" required value="${rememberedUser}" class="input text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu</label>
+        <input id="quick-relogin-password" type="password" required autofocus placeholder="Nhập mật khẩu tài khoản của bạn..." class="input text-sm" />
+      </div>
+      <div id="quick-relogin-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5"></div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="window.SpaceXApp.closeModal()" class="btn btn-secondary">Đóng</button>
+        <button id="btn-quick-relogin-submit" type="submit" class="btn btn-primary font-bold">
+          🔐 Đăng nhập lại & Nộp bài ngay
+        </button>
+      </div>
+    </form>
+  `);
+}
+
 function collectCurrentDraftAnswersPayload() {
   const questions = AppState.activeExamTake?.questions || [];
   return questions.map((q) => ({
@@ -871,18 +981,22 @@ function collectCurrentDraftAnswersPayload() {
 async function syncDraftToBackend() {
   const attemptId = AppState.activeExamTake?.attempt?.id;
   if (!attemptId) return;
+  const answersPayload = collectCurrentDraftAnswersPayload();
+  // Luôn lưu dự phòng ngay vào trình duyệt học sinh (0% mất đáp án kể cả khi rớt mạng hay hết phiên)
+  saveLocalExamDraft(attemptId, answersPayload);
   try {
     const res = await apiFetch(`/api/student/attempts/${attemptId}/save`, {
       method: 'PUT',
-      body: JSON.stringify({ answers: collectCurrentDraftAnswersPayload() }),
+      body: JSON.stringify({ answers: answersPayload }),
     });
     if (res.expiredOrSubmitted) {
       stopExamCountdown();
+      clearLocalExamDraft(attemptId);
       showToast('Thời gian làm bài trên máy chủ đã kết thúc. Chuyển tới trang kết quả!', 'warning');
       navigate(`#/student/result/${attemptId}`);
     }
   } catch {
-    // ignore transient network save error
+    // Bỏ qua lỗi mạng/hết phiên tạm thời — đáp án đã được bảo toàn trong localStorage
   }
 }
 
@@ -890,6 +1004,8 @@ async function executeSubmitExam(isAutoSubmitted = false) {
   stopExamCountdown();
   const attemptId = AppState.activeExamTake?.attempt?.id;
   if (!attemptId) return;
+  const answersPayload = collectCurrentDraftAnswersPayload();
+  saveLocalExamDraft(attemptId, answersPayload);
   closeModal();
 
   try {
@@ -897,9 +1013,10 @@ async function executeSubmitExam(isAutoSubmitted = false) {
       method: 'POST',
       body: JSON.stringify({
         isAutoSubmitted,
-        answers: collectCurrentDraftAnswersPayload(),
+        answers: answersPayload,
       }),
     });
+    clearLocalExamDraft(attemptId);
     showToast(
       isAutoSubmitted
         ? 'Hết giờ! Hệ thống đã tự động nộp bài và chấm điểm hoàn tất.'
@@ -907,6 +1024,11 @@ async function executeSubmitExam(isAutoSubmitted = false) {
     );
     navigate(`#/student/result/${attemptId}`);
   } catch (err) {
+    if (err.status === 401 || String(err.message || '').includes('hết hạn')) {
+      showToast('Phiên đăng nhập vừa hết hạn. Hãy đăng nhập lại ngay tại hộp thoại để nộp bài (0% mất đáp án)!', 'warning');
+      openQuickReloginAndSubmitModal(isAutoSubmitted);
+      return;
+    }
     showToast(err.message, 'error');
   }
 }
@@ -2646,8 +2768,296 @@ Quy tắc bắt buộc:
     }
   },
 
+  async submitQuickReloginAndSubmit(event, isAutoSubmitted = false) {
+    event.preventDefault();
+    const username = document.getElementById('quick-relogin-username')?.value?.trim();
+    const password = document.getElementById('quick-relogin-password')?.value || '';
+    const errEl = document.getElementById('quick-relogin-error');
+    const btn = document.getElementById('btn-quick-relogin-submit');
+    if (errEl) errEl.classList.add('hidden');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Đang đăng nhập & nộp bài...';
+    }
+    try {
+      const data = await apiFetch('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username, password }),
+      });
+      AppState.token = data.token;
+      AppState.user = data.user;
+      localStorage.setItem('spacex_math_token', data.token);
+      localStorage.setItem('spacex_math_user', JSON.stringify(data.user));
+      localStorage.setItem('spacex_last_username', data.user?.username || username);
+      await executeSubmitExam(isAutoSubmitted);
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = err.message || 'Sai tên đăng nhập hoặc mật khẩu.';
+        errEl.classList.remove('hidden');
+      }
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '🔐 Đăng nhập lại & Nộp bài ngay';
+      }
+    }
+  },
+
+  async restoreDefaultCurriculum() {
+    if (!confirm('Khôi phục toàn bộ các mục bài học / đề ôn tập đã bị xóa nhầm và tự động gắn lại các đề thi bị mất liên kết?')) {
+      return;
+    }
+    try {
+      const res = await apiFetch('/api/admin/curriculum/restore-default', { method: 'POST' });
+      showToast(res.message, 'success');
+      handleRouteChange();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  },
+
+  async openBackupCenterModal() {
+    showModal(`<div class="py-8 text-center text-sm text-slate-500">⏳ Đang kiểm tra trạng thái Bảo vệ & Sao lưu CSDL...</div>`);
+    try {
+      const st = await apiFetch('/api/admin/system/backup-status');
+      const sizeMb = ((st.dbSize || 0) / (1024 * 1024)).toFixed(2);
+      const snapshots = st.snapshots || [];
+
+      showModal(`
+        <div class="space-y-5">
+          <div>
+            <h3 class="text-xl font-bold text-slate-900">🛡️ Trung tâm Bảo vệ, Sao lưu & Khôi phục CSDL</h3>
+            <p class="text-xs text-slate-500 mt-1">
+              Bảo vệ toàn vẹn 100% Đề thi, Câu hỏi, Hình vẽ & Điểm học sinh với 3 lớp sao lưu tự động.
+            </p>
+          </div>
+
+          <!-- Thống kê hiện tại -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-center">
+              <div class="text-lg font-extrabold text-blue-800">${st.stats?.exams || 0}</div>
+              <div class="text-[11px] font-semibold text-blue-700">Đề đang hoạt động</div>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
+              <div class="text-lg font-extrabold text-emerald-800">${st.stats?.questions || 0}</div>
+              <div class="text-[11px] font-semibold text-emerald-700">Tổng số câu hỏi</div>
+            </div>
+            <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-center">
+              <div class="text-lg font-extrabold text-indigo-800">${st.stats?.students || 0}</div>
+              <div class="text-[11px] font-semibold text-indigo-700">Tài khoản Học sinh</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-100 border border-slate-200 text-center">
+              <div class="text-lg font-extrabold text-slate-800">${sizeMb} MB</div>
+              <div class="text-[11px] font-semibold text-slate-600">Dung lượng SQLite</div>
+            </div>
+          </div>
+
+          <!-- Thao tác nhanh: Tải về / Khôi phục từ file .db / Chụp Snapshot -->
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div class="text-xs font-bold text-slate-800 uppercase">1. Sao lưu & Khôi phục Trực tiếp</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="window.SpaceXApp.downloadDatabaseBackup()" class="btn btn-primary text-xs">
+                💾 Tải file sao lưu (.db) về máy
+              </button>
+              <button onclick="window.SpaceXApp.createManualSnapshot()" class="btn bg-emerald-600 hover:bg-emerald-700 text-white text-xs">
+                📸 Chụp Snapshot ngay lúc này
+              </button>
+              <label class="btn btn-secondary text-xs cursor-pointer">
+                📂 Nạp file .db khôi phục CSDL
+                <input type="file" accept=".db,.gz,.sqlite" class="hidden" onchange="window.SpaceXApp.uploadAndRestoreDb(this)" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Tự động đồng bộ Đám mây (GitHub Backup Branch - Miễn phí 100%) -->
+          <form onsubmit="window.SpaceXApp.saveCloudBackupSettings(event)" class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold text-emerald-900 uppercase">2. ☁️ Tự động Đồng bộ Đám mây Vĩnh viễn (Miễn phí 100%)</div>
+              <span class="badge ${st.cloud?.configured ? 'badge-success' : 'badge-warning'}">
+                ${st.cloud?.configured ? '✓ Đang bật tự động sao lưu' : 'Chưa gắn GitHub Token'}
+              </span>
+            </div>
+            <p class="text-xs text-emerald-800">
+              Khi bật tính năng này, mọi đề thi mới thầy up & điểm bài làm học sinh sẽ <strong>tự động sao lưu nén lên nhánh riêng <code>${st.cloud?.branch || 'db-backup'}</code> trên GitHub sau 12 giây</strong>, và tự động khôi phục lại nếu máy chủ Render khởi động lại!
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">GitHub Personal Access Token (Quyền Contents: Read & Write)</label>
+                <input id="cloud-backup-token" type="password" placeholder="${st.cloud?.configured ? `Đã lưu (${st.cloud.maskedToken}) - Để trống nếu giữ nguyên` : 'Dán ghp_... hoặc github_pat_...'}" class="input text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Kho GitHub (owner/repo)</label>
+                <input id="cloud-backup-repo" type="text" value="${st.cloud?.repo || 'mytrick169-dot/toanSpaceX'}" class="input text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Nhánh lưu Backup riêng</label>
+                <input id="cloud-backup-branch" type="text" value="${st.cloud?.branch || 'db-backup'}" class="input text-xs font-mono" />
+              </div>
+            </div>
+            ${
+              st.cloud?.lastSyncAt
+                ? `<div class="text-[11px] text-emerald-700">✓ Đồng bộ Đám mây thành công gần nhất: <strong>${new Date(st.cloud.lastSyncAt).toLocaleString('vi-VN')}</strong></div>`
+                : ''
+            }
+            ${
+              st.cloud?.lastError
+                ? `<div class="text-[11px] text-red-600">⚠️ Lỗi đồng bộ gần nhất: ${st.cloud.lastError}</div>`
+                : ''
+            }
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <button type="submit" class="btn bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                💾 Lưu cấu hình & Đồng bộ ngay
+              </button>
+              ${
+                st.cloud?.configured
+                  ? `<button type="button" onclick="window.SpaceXApp.triggerCloudSyncNow()" class="btn btn-secondary text-xs">☁️ Đồng bộ ngay lúc này</button>`
+                  : ''
+              }
+            </div>
+          </form>
+
+          <!-- Danh sách bản chụp tự động trên Server -->
+          <div class="space-y-2">
+            <div class="text-xs font-bold text-slate-800 uppercase">3. Các bản Snapshot tự động trên máy chủ (${snapshots.length} bản)</div>
+            <div class="max-h-48 overflow-y-auto divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white">
+              ${
+                snapshots.length === 0
+                  ? `<div class="p-3 text-xs text-slate-400 text-center">Chưa có bản snapshot nào.</div>`
+                  : snapshots
+                      .map(
+                        (s) => `
+                    <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                      <div class="truncate">
+                        <div class="font-mono font-semibold text-slate-800 truncate">${s.fileName}</div>
+                        <div class="text-[11px] text-slate-500">${(s.size / 1024 / 1024).toFixed(2)} MB • ${new Date(s.createdAt).toLocaleString('vi-VN')}</div>
+                      </div>
+                      <button onclick="window.SpaceXApp.restoreSnapshotFile('${s.fileName}')" class="btn btn-secondary text-[11px] py-1 px-2.5 shrink-0">
+                        ♻️ Khôi phục
+                      </button>
+                    </div>
+                  `
+                      )
+                      .join('')
+              }
+            </div>
+          </div>
+        </div>
+      `);
+    } catch (err) {
+      closeModal();
+      showToast(err.message, 'error');
+    }
+  },
+
+  async createManualSnapshot() {
+    try {
+      const res = await apiFetch('/api/admin/system/snapshot', { method: 'POST' });
+      showToast(res.message, 'success');
+      this.openBackupCenterModal();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  },
+
+  async restoreSnapshotFile(fileName) {
+    if (!confirm(`Khôi phục toàn bộ cơ sở dữ liệu về mốc "${fileName}"? (Hệ thống vẫn sẽ tự chụp 1 bản bảo vệ trước khi khôi phục.)`)) {
+      return;
+    }
+    try {
+      const res = await apiFetch('/api/admin/system/restore-snapshot', {
+        method: 'POST',
+        body: JSON.stringify({ fileName }),
+      });
+      showToast(res.message, 'success');
+      closeModal();
+      handleRouteChange();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  },
+
+  async uploadAndRestoreDb(inputEl) {
+    const file = inputEl?.files?.[0];
+    if (!file) return;
+    if (!confirm(`Xác nhận nạp file "${file.name}" để khôi phục toàn bộ cơ sở dữ liệu? Hệ thống sẽ kiểm tra toàn vẹn file trước khi áp dụng.`)) {
+      inputEl.value = '';
+      return;
+    }
+    try {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const res = await apiFetch('/api/admin/system/restore-db', {
+            method: 'POST',
+            body: JSON.stringify({ dbBase64: reader.result }),
+          });
+          showToast(res.message, 'success');
+          closeModal();
+          handleRouteChange();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      };
+      reader.readAsDataURL(file);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  },
+
+  async saveCloudBackupSettings(event) {
+    event.preventDefault();
+    try {
+      const token = document.getElementById('cloud-backup-token')?.value?.trim();
+      const repo = document.getElementById('cloud-backup-repo')?.value?.trim();
+      const branch = document.getElementById('cloud-backup-branch')?.value?.trim();
+      const res = await apiFetch('/api/admin/system/cloud-backup-config', {
+        method: 'PUT',
+        body: JSON.stringify({ token, repo, branch }),
+      });
+      showToast(res.message, res.syncResult?.error ? 'warning' : 'success');
+      this.openBackupCenterModal();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  },
+
+  async triggerCloudSyncNow() {
+    try {
+      const res = await apiFetch('/api/admin/system/cloud-sync-now', {
+        method: 'POST',
+        body: JSON.stringify({ force: false }),
+      });
+      showToast(res.message, 'success');
+      this.openBackupCenterModal();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  },
+
+  async restoreExam(examId) {
+    try {
+      const res = await apiFetch(`/api/admin/exams/${examId}/restore`, { method: 'POST' });
+      showToast(res.message, 'success');
+      handleRouteChange();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  },
+
+  async deleteExamPermanent(examId, title) {
+    if (!confirm(`CẢNH BÁO: Xóa VĨNH VIỄN đề "${title}" khỏi Thùng rác? Thao tác này sẽ xóa sạch câu hỏi & điểm thi của đề này!`)) {
+      return;
+    }
+    try {
+      const res = await apiFetch(`/api/admin/exams/${examId}?permanent=true`, { method: 'DELETE' });
+      showToast(res.message, 'warning');
+      handleRouteChange();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  },
+
   async deleteExam(examId, title) {
-    if (!confirm(`Bạn có chắc chắn muốn xóa đề thi "${title}" không?`)) return;
+    if (!confirm(`Đưa đề thi "${title}" vào Thùng rác? (Thầy vẫn có thể khôi phục lại bất cứ lúc nào.)`)) return;
     try {
       const res = await apiFetch(`/api/admin/exams/${examId}`, { method: 'DELETE' });
       showToast(res.message);

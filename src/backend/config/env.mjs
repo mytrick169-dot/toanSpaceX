@@ -48,7 +48,21 @@ function getEnv(key, defaultValue = '') {
 export const ENV = {
   PORT: Number(getEnv('PORT', '3000')),
   JWT_SECRET: getEnv('JWT_SECRET', 'spacex_math_super_secret_jwt_key_2026_production_grade'),
-  JWT_EXPIRES_IN_HOURS: Number(getEnv('JWT_EXPIRES_IN_HOURS', '168')),
+  JWT_EXPIRES_IN_HOURS: Number(getEnv('JWT_EXPIRES_IN_HOURS', '2160')), // 90 ngày (tự động gia hạn liên tục khi sử dụng)
+
+  // Tự động đồng bộ & sao lưu SQLite vĩnh viễn lên đám mây (nhánh db-backup riêng biệt)
+  get DB_BACKUP_GITHUB_TOKEN() {
+    const latestFile = loadEnvFile();
+    return process.env.DB_BACKUP_GITHUB_TOKEN || process.env.GITHUB_BACKUP_TOKEN || latestFile.DB_BACKUP_GITHUB_TOKEN || '';
+  },
+  get DB_BACKUP_GITHUB_REPO() {
+    const latestFile = loadEnvFile();
+    return process.env.DB_BACKUP_GITHUB_REPO || latestFile.DB_BACKUP_GITHUB_REPO || 'mytrick169-dot/toanSpaceX';
+  },
+  get DB_BACKUP_GITHUB_BRANCH() {
+    const latestFile = loadEnvFile();
+    return process.env.DB_BACKUP_GITHUB_BRANCH || latestFile.DB_BACKUP_GITHUB_BRANCH || 'db-backup';
+  },
 
   // Cấu hình Gemini API tập trung tại một nơi duy nhất
   get GEMINI_API_KEY() {
