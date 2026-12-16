@@ -26,6 +26,7 @@ import {
   getBackupSystemStatus,
   saveCloudBackupConfig,
   pushBackupToCloud,
+  restoreFromCloudIfNewer,
   scheduleCloudBackup,
 } from '../services/dbBackupService.mjs';
 import {
@@ -109,7 +110,8 @@ function sendJson(res, statusCode, data, autoSyncReason = null) {
   });
   res.end(body);
   if (autoSyncReason && statusCode >= 200 && statusCode < 300) {
-    scheduleCloudBackup(autoSyncReason);
+    const isCritical = ['upload_pdf', 'import_json', 'create_exam', 'update_exam', 'student_submit', 'restore_upload', 'restore_snapshot'].includes(autoSyncReason);
+    scheduleCloudBackup(autoSyncReason, isCritical);
   }
 }
 
@@ -228,9 +230,28 @@ export async function handleApiRequest(req, res, urlObj) {
       }
       return sendJson(res, 200, {
         message: syncResult.synced
-          ? 'Đã đồng bộ toàn bộ Cơ sở dữ liệu lên Đám mây thành công!'
+          ? 'Đã đồng bộ mã hóa toàn bộ Cơ sở dữ liệu lên Đám mây thành công!'
           : syncResult.reason || 'Đã kiểm tra đồng bộ Đám mây.',
         syncResult,
+        status: getBackupSystemStatus(),
+      });
+    }
+
+    if (pathname === '/api/admin/system/cloud-restore-now' && method === 'POST') {
+      requireAdmin(req);
+      const body = await readJsonBody(req).catch(() => ({}));
+      const restoreRes = await restoreFromCloudIfNewer(body.force !== false);
+      if (restoreRes.error) {
+        return sendJson(res, 400, { error: `Khôi phục từ Đám mây thất bại: ${restoreRes.error}` });
+      }
+      if (restoreRes.restored) {
+        ensureHk1AndRelinkOrphans();
+      }
+      return sendJson(res, 200, {
+        message: restoreRes.restored
+          ? `Đã khôi phục thành công từ Đám mây (${restoreRes.stats?.totalExams || 0} đề, ${restoreRes.stats?.questions || 0} câu, ${restoreRes.stats?.students || 0} HS)!`
+          : restoreRes.reason || 'Bản dữ liệu hiện tại đã là mới nhất.',
+        restoreRes,
         status: getBackupSystemStatus(),
       });
     }

@@ -10,6 +10,7 @@ import {
   createLocalSnapshot,
   restoreFromCloudIfNewer,
   pushBackupToCloud,
+  hasPendingCloudChanges,
 } from './src/backend/services/dbBackupService.mjs';
 import { handleApiRequest } from './src/backend/controllers/apiRouter.mjs';
 
@@ -76,11 +77,11 @@ export const server = http.createServer(async (req, res) => {
 // Chỉ lắng nghe cổng khi chạy trực tiếp server.mjs
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
   const startServer = async () => {
-    // 1. Nếu có cấu hình Cloud Sync, tự động khôi phục bản DB mới nhất từ Đám mây trước khi nhận traffic
+    // 1. Nếu có cấu hình Cloud Sync, tự động khôi phục bản DB mới nhất từ Đám mây trước khi nhận traffic (tối đa 45 giây)
     try {
       const cloudRes = await Promise.race([
-        restoreFromCloudIfNewer(),
-        new Promise((resolve) => setTimeout(() => resolve({ restored: false, timeout: true }), 10000)),
+        restoreFromCloudIfNewer(false),
+        new Promise((resolve) => setTimeout(() => resolve({ restored: false, timeout: true }), 45000)),
       ]);
       if (cloudRes?.restored) {
         ensureSeedData();
@@ -89,11 +90,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename
       console.warn('[Boot Cloud Sync Warning]:', err.message);
     }
 
-    // 2. Tạo 1 bản snapshot an toàn lúc khởi động & định kỳ mỗi 6 giờ
+    // 2. Tạo 1 bản snapshot an toàn lúc khởi động, định kỳ mỗi 6 giờ & đẩy Cloud mỗi 15 phút nếu có thay đổi chưa đồng bộ
     createLocalSnapshot('boot');
     setInterval(() => {
       createLocalSnapshot('periodic');
     }, 6 * 60 * 60 * 1000);
+    setInterval(() => {
+      if (hasPendingCloudChanges()) {
+        pushBackupToCloud('periodic_15m').catch(() => {});
+      }
+    }, 15 * 60 * 1000);
 
     const port = Number(process.env.PORT || ENV.PORT || 3000);
     server.listen(port, '0.0.0.0', () => {
@@ -125,7 +131,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename
       try {
         await Promise.race([
           pushBackupToCloud(`shutdown_${signal}`),
-          new Promise((resolve) => setTimeout(resolve, 5000)),
+          new Promise((resolve) => setTimeout(resolve, 12000)),
         ]);
       } catch {
         // ignore

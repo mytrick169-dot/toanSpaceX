@@ -10,8 +10,14 @@ services:
       - key: PORT
         value: 3000
       - key: GEMINI_MODEL
-        value: gemini-2.5-pro
+        value: gemini-3-flash-preview
       - key: GEMINI_FALLBACK_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.1-flash-lite
       - key: GEMINI_API_KEY
+        sync: false
+      - key: DB_BACKUP_GITHUB_REPO
+        value: mytrick169-dot/toanSpaceX
+      - key: DB_BACKUP_GITHUB_BRANCH
+        value: db-backup
+      - key: DB_BACKUP_GITHUB_TOKEN
         sync: false

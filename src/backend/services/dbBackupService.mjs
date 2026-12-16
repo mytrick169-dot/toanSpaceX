@@ -1,18 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { ENV } from '../config/env.mjs';
 import { getDb, getResolvedDbPath, resetDbConnection } from '../db/database.mjs';
 
 const MAX_LOCAL_SNAPSHOTS = 15;
+const ENC_MAGIC = Buffer.from('SXENC1', 'ascii');
 let cloudSyncTimer = null;
 let cloudSyncInFlight = false;
+let pendingCloudChanges = false;
+let bootRestoreCompleted = true; // Sẽ bị đặt false nếu boot restore gặp lỗi/timeout khi có cấu hình Cloud
 let lastCloudSyncInfo = {
   lastSyncAt: null,
   lastRestoreAt: null,
   lastError: null,
   status: 'IDLE',
+  encrypted: true,
 };
 
 export function getBackupDir() {
@@ -123,6 +128,10 @@ export function listLocalSnapshots() {
 /**
  * Xuất toàn bộ file SQLite nguyên vẹn ra Buffer để tải về hoặc đẩy lên Cloud
  */
+export function hasPendingCloudChanges() {
+  return pendingCloudChanges;
+}
+
 export function exportDatabaseBuffer() {
   const db = getDb();
   try {
@@ -132,8 +141,23 @@ export function exportDatabaseBuffer() {
   }
   const stats = getDatabaseStats(db);
   const dbPath = getResolvedDbPath();
-  const buffer = fs.readFileSync(dbPath);
-  return { buffer, stats, dbPath };
+  const backupDir = getBackupDir();
+  const tmpExport = path.join(backupDir, `_export_${Date.now()}_${process.pid}.db`);
+  try {
+    const escaped = tmpExport.replace(/'/g, "''");
+    db.exec(`VACUUM INTO '${escaped}';`);
+    const buffer = fs.readFileSync(tmpExport);
+    return { buffer, stats, dbPath };
+  } catch {
+    const buffer = fs.readFileSync(dbPath);
+    return { buffer, stats, dbPath };
+  } finally {
+    try {
+      if (fs.existsSync(tmpExport)) fs.unlinkSync(tmpExport);
+    } catch {
+      // ignore
+    }
+  }
 }
 
 /**
@@ -178,10 +202,13 @@ export function restoreDatabaseFromBuffer(rawBuffer, reason = 'manual_restore') 
     throw new Error('File sao lưu cơ sở dữ liệu không hợp lệ hoặc quá nhỏ.');
   }
 
-  // Hỗ trợ cả file .db thường lẫn file nén .db.gz
+  // Hỗ trợ giải mã AES-256-GCM (SXENC1), file nén .db.gz và file .db thường
   let dbBuf = rawBuffer;
-  if (rawBuffer[0] === 0x1f && rawBuffer[1] === 0x8b) {
-    dbBuf = zlib.gunzipSync(rawBuffer);
+  if (dbBuf.length > ENC_MAGIC.length + 28 && dbBuf.subarray(0, ENC_MAGIC.length).equals(ENC_MAGIC)) {
+    dbBuf = decryptBackupBuffer(dbBuf);
+  }
+  if (dbBuf[0] === 0x1f && dbBuf[1] === 0x8b) {
+    dbBuf = zlib.gunzipSync(dbBuf);
   }
 
   const magic = dbBuf.subarray(0, 16).toString('utf-8');
@@ -253,8 +280,42 @@ export function restoreFromLocalSnapshot(fileName) {
 }
 
 // ============================================================================
-// ĐỒNG BỘ SAO LƯU ĐÁM MÂY TỰ ĐỘNG (GITHUB BACKUP BRANCH - MIỄN PHÍ 100%)
+// ĐỒNG BỘ SAO LƯU ĐÁM MÂY TỰ ĐỘNG (GITHUB GIT DATA API + MÃ HÓA AES-256-GCM)
+// - Không bị giới hạn 1 MB như Contents API (hỗ trợ tới 100 MB)
+// - Commit nguyên tử (atomic) 1 lần cho cả file DB mã hóa + meta.json
+// - Lưu lịch sử phiên bản đầy đủ trên nhánh riêng (không trigger Render deploy)
 // ============================================================================
+
+function encryptBackupBuffer(plainBuffer) {
+  const key = crypto.createHash('sha256').update(String(ENV.DB_BACKUP_ENCRYPTION_KEY || ENV.JWT_SECRET)).digest();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(plainBuffer), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([ENC_MAGIC, iv, tag, encrypted]);
+}
+
+function decryptBackupBuffer(encBuffer) {
+  const candidates = Array.from(
+    new Set([ENV.DB_BACKUP_ENCRYPTION_KEY, ENV.JWT_SECRET].filter(Boolean))
+  );
+  const iv = encBuffer.subarray(ENC_MAGIC.length, ENC_MAGIC.length + 12);
+  const tag = encBuffer.subarray(ENC_MAGIC.length + 12, ENC_MAGIC.length + 28);
+  const ciphertext = encBuffer.subarray(ENC_MAGIC.length + 28);
+
+  let lastErr = null;
+  for (const secret of candidates) {
+    try {
+      const key = crypto.createHash('sha256').update(String(secret)).digest();
+      const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+      decipher.setAuthTag(tag);
+      return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw new Error(`Không thể giải mã bản sao lưu (sai khóa DB_BACKUP_ENCRYPTION_KEY/JWT_SECRET): ${lastErr?.message || ''}`);
+}
 
 export function getCloudBackupConfig() {
   let dbToken = '';
@@ -274,13 +335,16 @@ export function getCloudBackupConfig() {
     // ignore if db not ready yet
   }
 
-  const token = ENV.DB_BACKUP_GITHUB_TOKEN || dbToken || '';
+  const envToken = ENV.DB_BACKUP_GITHUB_TOKEN || '';
+  const token = envToken || dbToken || '';
+  const tokenSource = envToken ? 'env' : dbToken ? 'db' : 'none';
   const repo = dbRepo || ENV.DB_BACKUP_GITHUB_REPO || 'mytrick169-dot/toanSpaceX';
   const branch = dbBranch || ENV.DB_BACKUP_GITHUB_BRANCH || 'db-backup';
 
   return {
     configured: Boolean(token && repo),
     token,
+    tokenSource,
     repo,
     branch,
     maskedToken: token ? `${token.slice(0, 6)}...${token.slice(-4)}` : '',
@@ -306,155 +370,207 @@ export function saveCloudBackupConfig({ token, repo, branch }) {
   return getCloudBackupConfig();
 }
 
-async function ensureGithubBranchExists(repo, branch, token) {
-  const headers = {
+function ghHeaders(token, accept = 'application/vnd.github+json', extra = {}) {
+  return {
     Authorization: `Bearer ${token}`,
-    Accept: 'application/vnd.github+json',
-    'User-Agent': 'SpaceXMath-Backup/1.0',
+    Accept: accept,
+    'User-Agent': 'SpaceXMath-Backup/2.0',
+    ...extra,
   };
+}
 
-  const refRes = await fetch(`https://api.github.com/repos/${repo}/git/ref/heads/${branch}`, { headers });
-  if (refRes.ok) return true;
-
-  // Lấy SHA từ nhánh main/master để tạo nhánh backup riêng (không đụng nhánh main)
-  let baseSha = null;
-  for (const candidate of ['main', 'master']) {
-    const baseRes = await fetch(`https://api.github.com/repos/${repo}/git/ref/heads/${candidate}`, { headers });
-    if (baseRes.ok) {
-      const baseData = await baseRes.json();
-      baseSha = baseData?.object?.sha;
-      break;
-    }
-  }
-  if (!baseSha) throw new Error('Không tìm thấy nhánh gốc main/master trên GitHub.');
-
-  const createRes = await fetch(`https://api.github.com/repos/${repo}/git/refs`, {
-    method: 'POST',
-    headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: baseSha }),
+async function githubGetBranchHeadSha(repo, branch, token) {
+  const res = await fetch(`https://api.github.com/repos/${repo}/git/ref/heads/${encodeURIComponent(branch)}`, {
+    headers: ghHeaders(token),
+    signal: AbortSignal.timeout(15000),
   });
-  if (!createRes.ok) {
-    const errText = await createRes.text();
-    throw new Error(`Không thể tạo nhánh sao lưu ${branch}: ${errText}`);
+  if (res.status === 404 || res.status === 409) return null;
+  if (!res.ok) throw new Error(`GitHub GET ref/${branch} lỗi (${res.status})`);
+  const data = await res.json();
+  return data?.object?.sha || null;
+}
+
+async function githubGetTreeMap(repo, commitSha, token) {
+  const res = await fetch(`https://api.github.com/repos/${repo}/git/trees/${commitSha}?recursive=1`, {
+    headers: ghHeaders(token),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error(`GitHub GET tree lỗi (${res.status})`);
+  const data = await res.json();
+  const map = new Map();
+  for (const item of data?.tree || []) {
+    if (item.type === 'blob') map.set(item.path, item);
   }
-  return true;
+  return map;
 }
 
-async function githubGetFile(repo, branch, filePath, token) {
-  const res = await fetch(
-    `https://api.github.com/repos/${repo}/contents/${filePath}?ref=${encodeURIComponent(branch)}`,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'SpaceXMath-Backup/1.0',
-      },
-    }
-  );
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`GitHub GET ${filePath} lỗi (${res.status})`);
-  return await res.json();
+async function githubDownloadBlob(repo, sha, token, timeoutMs = 40000) {
+  const res = await fetch(`https://api.github.com/repos/${repo}/git/blobs/${sha}`, {
+    headers: ghHeaders(token, 'application/vnd.github.raw+json'),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) throw new Error(`GitHub GET blob lỗi (${res.status})`);
+  return Buffer.from(await res.arrayBuffer());
 }
 
-async function githubPutFile(repo, branch, filePath, contentBuffer, message, token) {
-  const existing = await githubGetFile(repo, branch, filePath, token);
-  const body = {
-    message,
-    content: contentBuffer.toString('base64'),
-    branch,
-  };
-  if (existing?.sha) body.sha = existing.sha;
-
-  const res = await fetch(`https://api.github.com/repos/${repo}/contents/${filePath}`, {
-    method: 'PUT',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'Content-Type': 'application/json',
-      'User-Agent': 'SpaceXMath-Backup/1.0',
-    },
-    body: JSON.stringify(body),
+async function githubCreateBlob(repo, contentBuffer, token, timeoutMs = 45000) {
+  const res = await fetch(`https://api.github.com/repos/${repo}/git/blobs`, {
+    method: 'POST',
+    headers: ghHeaders(token, 'application/vnd.github+json', { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ content: contentBuffer.toString('base64'), encoding: 'base64' }),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`GitHub PUT ${filePath} lỗi (${res.status}): ${errText}`);
+    throw new Error(`GitHub POST blob lỗi (${res.status}): ${errText.slice(0, 200)}`);
   }
-  return await res.json();
+  const data = await res.json();
+  return data.sha;
+}
+
+function computeStatsScore(stats = {}) {
+  return (
+    (stats.totalExams || 0) * 1000 +
+    (stats.questions || 0) * 10 +
+    (stats.attempts || 0) * 50 +
+    (stats.students || 0) * 20
+  );
 }
 
 /**
- * Đẩy bản sao lưu SQLite nén (.db.gz) lên nhánh riêng trên GitHub (không trigger Render redeploy)
+ * Đẩy bản sao lưu SQLite nén & mã hóa (.db.gz.enc) lên nhánh riêng trên GitHub bằng Git Data API
  */
 export async function pushBackupToCloud(reason = 'auto', force = false) {
   const cfg = getCloudBackupConfig();
   if (!cfg.configured) {
     return { synced: false, skipped: true, reason: 'Chưa cấu hình DB_BACKUP_GITHUB_TOKEN' };
   }
+  if (!force && !bootRestoreCompleted) {
+    return {
+      synced: false,
+      skipped: true,
+      guarded: true,
+      reason: 'Chưa hoàn tất kiểm tra khôi phục Cloud lúc khởi động nên tạm chặn ghi đè để bảo vệ dữ liệu.',
+    };
+  }
   if (cloudSyncInFlight) {
+    pendingCloudChanges = true;
     return { synced: false, skipped: true, reason: 'Đang có tiến trình đồng bộ khác chạy' };
   }
 
   cloudSyncInFlight = true;
   lastCloudSyncInfo.status = 'SYNCING';
   try {
-    await ensureGithubBranchExists(cfg.repo, cfg.branch, cfg.token);
     const { buffer, stats } = exportDatabaseBuffer();
+    const headSha = await githubGetBranchHeadSha(cfg.repo, cfg.branch, cfg.token);
 
-    // Safety Guard: không bao giờ ghi đè bản Cloud nhiều dữ liệu hơn bằng bản rỗng trừ khi force=true
-    if (!force) {
-      const remoteMetaFile = await githubGetFile(cfg.repo, cfg.branch, 'backups/meta.json', cfg.token);
-      if (remoteMetaFile?.content) {
-        try {
-          const remoteMeta = JSON.parse(Buffer.from(remoteMetaFile.content, 'base64').toString('utf-8'));
-          const remoteWeight = (remoteMeta.stats?.totalExams || 0) * 100 + (remoteMeta.stats?.attempts || 0) * 10;
-          const localWeight = (stats.totalExams || 0) * 100 + (stats.attempts || 0) * 10;
-          if (remoteWeight > localWeight + 200) {
+    // Safety Guard: không bao giờ ghi đè bản Cloud nhiều dữ liệu hơn bằng bản rỗng/cũ trừ khi force=true
+    if (!force && headSha) {
+      try {
+        const treeMap = await githubGetTreeMap(cfg.repo, headSha, cfg.token);
+        const metaItem = treeMap.get('backups/meta.json');
+        if (metaItem?.sha) {
+          const metaBuf = await githubDownloadBlob(cfg.repo, metaItem.sha, cfg.token, 15000);
+          const remoteMeta = JSON.parse(metaBuf.toString('utf-8'));
+          const remoteWeight = computeStatsScore(remoteMeta.stats);
+          const localWeight = computeStatsScore(stats);
+          if (remoteWeight > localWeight + 1500) {
             console.warn(
-              `[Cloud Sync Guard] Bỏ qua ghi đè vì bản Cloud (${remoteMeta.stats?.totalExams} đề) lớn hơn bản hiện tại (${stats.totalExams} đề).`
+              `[Cloud Sync Guard] Bỏ qua ghi đè vì bản Cloud (${remoteMeta.stats?.totalExams} đề, ${remoteMeta.stats?.attempts} lượt) lớn hơn bản hiện tại (${stats.totalExams} đề, ${stats.attempts} lượt).`
             );
             lastCloudSyncInfo.status = 'GUARDED';
+            lastCloudSyncInfo.lastError = `Đã chặn ghi đè vì bản Cloud (${remoteMeta.stats?.totalExams} đề) nhiều dữ liệu hơn máy chủ hiện tại (${stats.totalExams} đề).`;
             return { synced: false, guarded: true, remoteStats: remoteMeta.stats, localStats: stats };
           }
-        } catch {
-          // ignore corrupt meta
         }
+      } catch {
+        // ignore corrupt meta
       }
     }
 
-    const gzBuf = zlib.gzipSync(buffer, { level: 9 });
+    const gzBuf = zlib.gzipSync(buffer, { level: 6 });
+    const encBuf = encryptBackupBuffer(gzBuf);
     const meta = {
+      version: 2,
+      encrypted: true,
+      file: 'backups/spacexmath.db.gz.enc',
       updatedAt: new Date().toISOString(),
       reason,
       rawBytes: buffer.length,
       gzipBytes: gzBuf.length,
+      encryptedBytes: encBuf.length,
+      sha256: crypto.createHash('sha256').update(buffer).digest('hex'),
       stats,
     };
 
-    await githubPutFile(
-      cfg.repo,
-      cfg.branch,
-      'backups/spacexmath.db.gz',
-      gzBuf,
-      `chore(backup): auto sync db (${stats.totalExams} exams, ${stats.students} students, ${stats.attempts} attempts) [${reason}]`,
-      cfg.token
-    );
-    await githubPutFile(
-      cfg.repo,
-      cfg.branch,
-      'backups/meta.json',
-      Buffer.from(JSON.stringify(meta, null, 2), 'utf-8'),
-      `chore(backup): update metadata [${reason}]`,
-      cfg.token
-    );
+    const [dbBlobSha, metaBlobSha, readmeBlobSha] = await Promise.all([
+      githubCreateBlob(cfg.repo, encBuf, cfg.token, 55000),
+      githubCreateBlob(cfg.repo, Buffer.from(JSON.stringify(meta, null, 2), 'utf-8'), cfg.token, 15000),
+      githubCreateBlob(
+        cfg.repo,
+        Buffer.from('# Space X Math Encrypted Database Backup\nNhánh này chứa bản sao lưu SQLite đã mã hóa AES-256-GCM tự động. Không chỉnh sửa thủ công.\n', 'utf-8'),
+        cfg.token,
+        15000
+      ),
+    ]);
 
+    // Tạo orphan tree gọn sạch chỉ chứa 3 file backup
+    const treeRes = await fetch(`https://api.github.com/repos/${cfg.repo}/git/trees`, {
+      method: 'POST',
+      headers: ghHeaders(cfg.token, 'application/vnd.github+json', { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        tree: [
+          { path: 'README.md', mode: '100644', type: 'blob', sha: readmeBlobSha },
+          { path: 'backups/meta.json', mode: '100644', type: 'blob', sha: metaBlobSha },
+          { path: 'backups/spacexmath.db.gz.enc', mode: '100644', type: 'blob', sha: dbBlobSha },
+        ],
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!treeRes.ok) throw new Error(`GitHub POST tree lỗi (${treeRes.status}): ${(await treeRes.text()).slice(0, 200)}`);
+    const treeData = await treeRes.json();
+
+    const commitRes = await fetch(`https://api.github.com/repos/${cfg.repo}/git/commits`, {
+      method: 'POST',
+      headers: ghHeaders(cfg.token, 'application/vnd.github+json', { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        message: `backup: ${stats.totalExams} exams, ${stats.questions} qs, ${stats.students} students, ${stats.attempts} attempts [${reason}]`,
+        tree: treeData.sha,
+        parents: headSha ? [headSha] : [],
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!commitRes.ok) throw new Error(`GitHub POST commit lỗi (${commitRes.status}): ${(await commitRes.text()).slice(0, 200)}`);
+    const commitData = await commitRes.json();
+
+    if (headSha) {
+      const patchRes = await fetch(`https://api.github.com/repos/${cfg.repo}/git/refs/heads/${encodeURIComponent(cfg.branch)}`, {
+        method: 'PATCH',
+        headers: ghHeaders(cfg.token, 'application/vnd.github+json', { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ sha: commitData.sha, force: false }),
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!patchRes.ok) throw new Error(`GitHub PATCH ref lỗi (${patchRes.status}): ${(await patchRes.text()).slice(0, 200)}`);
+    } else {
+      const refRes = await fetch(`https://api.github.com/repos/${cfg.repo}/git/refs`, {
+        method: 'POST',
+        headers: ghHeaders(cfg.token, 'application/vnd.github+json', { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ ref: `refs/heads/${cfg.branch}`, sha: commitData.sha }),
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!refRes.ok) throw new Error(`GitHub POST ref lỗi (${refRes.status}): ${(await refRes.text()).slice(0, 200)}`);
+    }
+
+    pendingCloudChanges = false;
     lastCloudSyncInfo = {
       ...lastCloudSyncInfo,
       lastSyncAt: meta.updatedAt,
       lastError: null,
       status: 'SYNCED',
+      encrypted: true,
     };
     console.log(
-      `[Cloud Sync] ✅ Đã sao lưu đám mây (${(gzBuf.length / 1024 / 1024).toFixed(2)} MB gzip, ${stats.totalExams} đề, ${stats.students} HS).`
+      `[Cloud Sync] ✅ Đã sao lưu mã hóa AES-256-GCM (${(encBuf.length / 1024 / 1024).toFixed(2)} MB, ${stats.totalExams} đề, ${stats.students} HS, ${stats.attempts} lượt).`
     );
     return { synced: true, meta };
   } catch (err) {
@@ -471,74 +587,91 @@ export async function pushBackupToCloud(reason = 'auto', force = false) {
 }
 
 /**
- * Khi Server khởi động: Tự động kiểm tra và khôi phục bản DB mới hơn từ Cloud Backup (nếu có)
+ * Khi Server khởi động (hoặc khi Admin bấm khôi phục): Tải & khôi phục bản DB mới hơn từ Cloud Backup
  */
-export async function restoreFromCloudIfNewer() {
+export async function restoreFromCloudIfNewer(force = false) {
   const cfg = getCloudBackupConfig();
-  if (!cfg.configured) return { restored: false, skipped: true };
+  if (!cfg.configured) {
+    bootRestoreCompleted = true;
+    return { restored: false, skipped: true, reason: 'Chưa cấu hình DB_BACKUP_GITHUB_TOKEN' };
+  }
 
+  bootRestoreCompleted = false;
   try {
-    const remoteMetaFile = await githubGetFile(cfg.repo, cfg.branch, 'backups/meta.json', cfg.token);
-    if (!remoteMetaFile?.content) return { restored: false, reason: 'Chưa có bản backup trên Cloud' };
-
-    const remoteMeta = JSON.parse(Buffer.from(remoteMetaFile.content, 'base64').toString('utf-8'));
-    const localStats = getDatabaseStats();
-
-    const remoteScore =
-      (remoteMeta.stats?.totalExams || 0) * 1000 +
-      (remoteMeta.stats?.questions || 0) * 10 +
-      (remoteMeta.stats?.attempts || 0) * 50 +
-      (remoteMeta.stats?.students || 0) * 20;
-    const localScore =
-      (localStats.totalExams || 0) * 1000 +
-      (localStats.questions || 0) * 10 +
-      (localStats.attempts || 0) * 50 +
-      (localStats.students || 0) * 20;
-
-    if (remoteScore <= localScore) {
-      console.log(
-        `[Cloud Restore] Bản DB hiện tại (${localStats.totalExams} đề, ${localStats.attempts} lượt thi) đã mới nhất.`
-      );
-      return { restored: false, reason: 'Local DB is up-to-date' };
+    const headSha = await githubGetBranchHeadSha(cfg.repo, cfg.branch, cfg.token);
+    if (!headSha) {
+      bootRestoreCompleted = true;
+      return { restored: false, reason: 'Chưa có nhánh sao lưu db-backup trên GitHub' };
     }
 
-    // Tải file nén qua raw/blob URL (hỗ trợ file > 1MB vì Contents API giới hạn base64 1MB)
-    const blobRes = await fetch(
-      `https://api.github.com/repos/${cfg.repo}/contents/backups/spacexmath.db.gz?ref=${encodeURIComponent(cfg.branch)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${cfg.token}`,
-          Accept: 'application/vnd.github.raw+json',
-          'User-Agent': 'SpaceXMath-Backup/1.0',
-        },
-      }
-    );
-    if (!blobRes.ok) throw new Error(`Không tải được backups/spacexmath.db.gz (${blobRes.status})`);
+    const treeMap = await githubGetTreeMap(cfg.repo, headSha, cfg.token);
+    const metaItem = treeMap.get('backups/meta.json');
+    if (!metaItem?.sha) {
+      bootRestoreCompleted = true;
+      return { restored: false, reason: 'Chưa có backups/meta.json trên Cloud' };
+    }
 
-    const gzBuf = Buffer.from(await blobRes.arrayBuffer());
-    const result = restoreDatabaseFromBuffer(gzBuf, 'cloud_boot');
+    const metaBuf = await githubDownloadBlob(cfg.repo, metaItem.sha, cfg.token, 15000);
+    const remoteMeta = JSON.parse(metaBuf.toString('utf-8'));
+    const localStats = getDatabaseStats();
+
+    const remoteScore = computeStatsScore(remoteMeta.stats);
+    const localScore = computeStatsScore(localStats);
+
+    if (!force && remoteScore < localScore) {
+      bootRestoreCompleted = true;
+      console.log(
+        `[Cloud Restore] Bản DB hiện tại (${localStats.totalExams} đề, ${localStats.attempts} lượt) mới hơn Cloud (${remoteMeta.stats?.totalExams} đề).`
+      );
+      return { restored: false, reason: 'Local DB has more data than Cloud' };
+    }
+    if (!force && remoteScore === localScore) {
+      // Nếu cùng số lượng, chỉ bỏ qua khi khớp sha256 hoặc local mới hơn remoteMeta.updatedAt
+      const localMtime = fs.existsSync(getResolvedDbPath()) ? fs.statSync(getResolvedDbPath()).mtimeMs : 0;
+      const remoteTime = remoteMeta.updatedAt ? Date.parse(remoteMeta.updatedAt) : 0;
+      if (!remoteTime || localMtime >= remoteTime) {
+        bootRestoreCompleted = true;
+        console.log(`[Cloud Restore] Bản DB hiện tại (${localStats.totalExams} đề, ${localStats.attempts} lượt) đã mới nhất.`);
+        return { restored: false, reason: 'Local DB is up-to-date' };
+      }
+    }
+
+    const dbBlobItem = treeMap.get('backups/spacexmath.db.gz.enc') || treeMap.get('backups/spacexmath.db.gz');
+    if (!dbBlobItem?.sha) {
+      bootRestoreCompleted = true;
+      throw new Error('Không tìm thấy file DB sao lưu trong nhánh Cloud.');
+    }
+
+    const rawBuf = await githubDownloadBlob(cfg.repo, dbBlobItem.sha, cfg.token, 40000);
+    const result = restoreDatabaseFromBuffer(rawBuf, force ? 'cloud_manual' : 'cloud_boot');
+    bootRestoreCompleted = true;
     lastCloudSyncInfo.lastRestoreAt = new Date().toISOString();
+    lastCloudSyncInfo.lastError = null;
+    lastCloudSyncInfo.status = 'RESTORED';
     console.log(
-      `[Cloud Restore] ✅ Đã tự động khôi phục dữ liệu từ Cloud (${result.stats.totalExams} đề, ${result.stats.students} HS, ${result.stats.attempts} lượt thi)!`
+      `[Cloud Restore] ✅ Đã khôi phục dữ liệu từ Cloud (${result.stats.totalExams} đề, ${result.stats.questions} câu, ${result.stats.students} HS, ${result.stats.attempts} lượt)!`
     );
     return { restored: true, stats: result.stats };
   } catch (err) {
+    lastCloudSyncInfo.lastError = err.message;
     console.warn('[Cloud Restore Warning]:', err.message);
     return { restored: false, error: err.message };
   }
 }
 
 /**
- * Lên lịch tự động đồng bộ Cloud Backup sau mỗi thao tác ghi dữ liệu (gom sau 12 giây)
+ * Lên lịch tự động đồng bộ Cloud Backup sau mỗi thao tác ghi dữ liệu (gom sau 4 giây, ưu tiên ngay cho upload/submit)
  */
-export function scheduleCloudBackup(reason = 'mutation') {
+export function scheduleCloudBackup(reason = 'mutation', immediate = false) {
+  pendingCloudChanges = true;
   const cfg = getCloudBackupConfig();
   if (!cfg.configured) return;
   if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+  const delay = immediate ? 800 : 4000;
   cloudSyncTimer = setTimeout(() => {
     cloudSyncTimer = null;
     pushBackupToCloud(reason).catch(() => {});
-  }, 12000);
+  }, delay);
 }
 
 export function getBackupSystemStatus() {
@@ -552,10 +685,14 @@ export function getBackupSystemStatus() {
     dbPath,
     dbSize,
     isPersistentDisk: dbPath.startsWith('/var/data') || dbPath.startsWith('/data'),
+    isProduction: process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER),
+    pendingCloudChanges,
+    bootRestoreCompleted,
     stats,
     snapshots,
     cloud: {
       configured: cloud.configured,
+      tokenSource: cloud.tokenSource,
       repo: cloud.repo,
       branch: cloud.branch,
       maskedToken: cloud.maskedToken,

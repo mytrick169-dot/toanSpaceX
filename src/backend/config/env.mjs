@@ -50,7 +50,7 @@ export const ENV = {
   JWT_SECRET: getEnv('JWT_SECRET', 'spacex_math_super_secret_jwt_key_2026_production_grade'),
   JWT_EXPIRES_IN_HOURS: Number(getEnv('JWT_EXPIRES_IN_HOURS', '2160')), // 90 ngày (tự động gia hạn liên tục khi sử dụng)
 
-  // Tự động đồng bộ & sao lưu SQLite vĩnh viễn lên đám mây (nhánh db-backup riêng biệt)
+  // Tự động đồng bộ & sao lưu SQLite vĩnh viễn lên đám mây (nhánh db-backup riêng biệt, mã hóa AES-256-GCM)
   get DB_BACKUP_GITHUB_TOKEN() {
     const latestFile = loadEnvFile();
     return process.env.DB_BACKUP_GITHUB_TOKEN || process.env.GITHUB_BACKUP_TOKEN || latestFile.DB_BACKUP_GITHUB_TOKEN || '';
@@ -63,6 +63,10 @@ export const ENV = {
     const latestFile = loadEnvFile();
     return process.env.DB_BACKUP_GITHUB_BRANCH || latestFile.DB_BACKUP_GITHUB_BRANCH || 'db-backup';
   },
+  get DB_BACKUP_ENCRYPTION_KEY() {
+    const latestFile = loadEnvFile();
+    return process.env.DB_BACKUP_ENCRYPTION_KEY || latestFile.DB_BACKUP_ENCRYPTION_KEY || this.JWT_SECRET;
+  },
 
   // Cấu hình Gemini API tập trung tại một nơi duy nhất
   get GEMINI_API_KEY() {
@@ -71,11 +75,11 @@ export const ENV = {
   },
   get GEMINI_MODEL() {
     const latestFile = loadEnvFile();
-    return process.env.GEMINI_MODEL || latestFile.GEMINI_MODEL || 'gemini-3.8-flash';
+    return process.env.GEMINI_MODEL || latestFile.GEMINI_MODEL || 'gemini-3-flash-preview';
   },
   get GEMINI_FALLBACK_MODEL() {
     const latestFile = loadEnvFile();
-    return process.env.GEMINI_FALLBACK_MODEL || latestFile.GEMINI_FALLBACK_MODEL || 'gemini-flash-latest';
+    return process.env.GEMINI_FALLBACK_MODEL || latestFile.GEMINI_FALLBACK_MODEL || 'gemini-3.1-flash-lite';
   },
   GEMINI_REQUESTED_TARGET: getEnv('GEMINI_REQUESTED_TARGET', 'gemini-4-argon'),
   GEMINI_API_BASE_URL: getEnv('GEMINI_API_BASE_URL', 'https://generativelanguage.googleapis.com'),

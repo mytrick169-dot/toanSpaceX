@@ -569,6 +569,13 @@ function renderAppShell(contentHtml, activeRoute = '') {
               <div class="text-xs font-bold text-slate-900">${user?.fullName || ''}</div>
               <div class="text-[11px] text-slate-500">@${user?.username || ''} • ${user?.className || ''}</div>
             </div>
+            ${
+              isAdmin
+                ? `<button id="header-backup-btn" onclick="window.SpaceXApp.openBackupCenterModal()" class="btn bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs">
+                     🛡️ Sao lưu CSDL
+                   </button>`
+                : ''
+            }
             <button onclick="window.SpaceXApp.openProfileModal()" class="btn btn-secondary text-xs">
               🔑 Tài khoản
             </button>
@@ -604,6 +611,7 @@ function renderAppShell(contentHtml, activeRoute = '') {
 
       <!-- Main View Content -->
       <main id="main-view-container" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+        ${isAdmin ? '<div id="admin-backup-guard-banner"></div>' : ''}
         ${contentHtml}
       </main>
 
@@ -616,6 +624,9 @@ function renderAppShell(contentHtml, activeRoute = '') {
       </footer>
     </div>
   `;
+  if (isAdmin) {
+    window.SpaceXApp?.refreshAdminBackupBanner?.();
+  }
 }
 
 /**
@@ -2872,13 +2883,29 @@ Quy tắc bắt buộc:
           <form onsubmit="window.SpaceXApp.saveCloudBackupSettings(event)" class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="text-xs font-bold text-emerald-900 uppercase">2. ☁️ Tự động Đồng bộ Đám mây Vĩnh viễn (Miễn phí 100%)</div>
-              <span class="badge ${st.cloud?.configured ? 'badge-success' : 'badge-warning'}">
-                ${st.cloud?.configured ? '✓ Đang bật tự động sao lưu' : 'Chưa gắn GitHub Token'}
+              <span class="badge ${st.cloud?.configured && st.cloud?.tokenSource === 'env' ? 'badge-success' : 'badge-warning'}">
+                ${
+                  st.cloud?.configured && st.cloud?.tokenSource === 'env'
+                    ? '✓ Đang bật bền vững (Render Env • AES-256)'
+                    : st.cloud?.configured
+                    ? '⚠️ Đang lưu Token trong SQLite (sẽ mất khi Render reset!)'
+                    : '⚠️ Chưa gắn GitHub Token'
+                }
               </span>
             </div>
             <p class="text-xs text-emerald-800">
-              Khi bật tính năng này, mọi đề thi mới thầy up & điểm bài làm học sinh sẽ <strong>tự động sao lưu nén lên nhánh riêng <code>${st.cloud?.branch || 'db-backup'}</code> trên GitHub sau 12 giây</strong>, và tự động khôi phục lại nếu máy chủ Render khởi động lại!
+              Khi bật tính năng này, mọi đề thi mới thầy up & điểm bài làm học sinh sẽ <strong>tự động nén, mã hóa AES-256-GCM và đẩy lên nhánh riêng <code>${st.cloud?.branch || 'db-backup'}</code> trên GitHub (không giới hạn 1 MB)</strong>, và tự động khôi phục lại mỗi khi máy chủ Render khởi động lại!
             </p>
+            ${
+              !st.isPersistentDisk && (!st.cloud?.configured || st.cloud?.tokenSource !== 'env')
+                ? `<div class="p-3 rounded-lg bg-red-50 border border-red-300 text-xs text-red-900 space-y-1">
+                     <div class="font-bold">🚨 BẮT BUỘC làm 1 lần để Render Free KHÔNG BAO GIỜ mất đề nữa:</div>
+                     <div>1. Vào GitHub → <strong>Settings → Developer settings → Personal access tokens → Fine-grained tokens</strong> → tạo token có quyền <strong>Contents: Read and write</strong> cho kho <code>${st.cloud?.repo || 'mytrick169-dot/toanSpaceX'}</code>.</div>
+                     <div>2. Vào <strong>Render Dashboard → dịch vụ toanspacex → Environment</strong> → bấm <strong>Add Environment Variable</strong>: Key = <code>DB_BACKUP_GITHUB_TOKEN</code>, Value = dán token vừa tạo → <strong>Save Changes</strong>.</div>
+                     <div class="text-[11px] text-red-700"><em>(Không nên chỉ dán vào ô bên dưới vì ổ đĩa Render Free sẽ xóa sạch SQLite kể cả token mỗi khi tự khởi động lại!)</em></div>
+                   </div>`
+                : ''
+            }
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div class="sm:col-span-2">
                 <label class="block text-[11px] font-bold text-slate-700 mb-1">GitHub Personal Access Token (Quyền Contents: Read & Write)</label>
@@ -2909,7 +2936,8 @@ Quy tắc bắt buộc:
               </button>
               ${
                 st.cloud?.configured
-                  ? `<button type="button" onclick="window.SpaceXApp.triggerCloudSyncNow()" class="btn btn-secondary text-xs">☁️ Đồng bộ ngay lúc này</button>`
+                  ? `<button type="button" onclick="window.SpaceXApp.triggerCloudSyncNow()" class="btn btn-secondary text-xs">☁️ Đồng bộ lên Cloud ngay</button>
+                     <button type="button" onclick="window.SpaceXApp.triggerCloudRestoreNow()" class="btn bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs">⬇️ Khôi phục từ Cloud</button>`
                   : ''
               }
             </div>
@@ -3027,9 +3055,87 @@ Quy tắc bắt buộc:
         body: JSON.stringify({ force: false }),
       });
       showToast(res.message, 'success');
+      this._cachedBackupStatus = res.status || null;
+      this.refreshAdminBackupBanner(true);
       this.openBackupCenterModal();
     } catch (err) {
       showToast(err.message, 'error');
+    }
+  },
+
+  async triggerCloudRestoreNow() {
+    if (!confirm('Tải bản sao lưu mới nhất từ GitHub Cloud (db-backup) về khôi phục đè lên máy chủ hiện tại? (Hệ thống sẽ chụp 1 bản bảo vệ trước khi ghi đè.)')) {
+      return;
+    }
+    try {
+      const res = await apiFetch('/api/admin/system/cloud-restore-now', {
+        method: 'POST',
+        body: JSON.stringify({ force: true }),
+      });
+      showToast(res.message, 'success');
+      this._cachedBackupStatus = res.status || null;
+      this.refreshAdminBackupBanner(true);
+      closeModal();
+      handleRouteChange();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  },
+
+  async refreshAdminBackupBanner(forceFetch = false) {
+    try {
+      const bannerEl = document.getElementById('admin-backup-guard-banner');
+      const btnEl = document.getElementById('header-backup-btn');
+      if (!bannerEl && !btnEl) return;
+
+      const now = Date.now();
+      if (forceFetch || !this._cachedBackupStatus || now - (this._cachedBackupAt || 0) > 60000) {
+        this._cachedBackupStatus = await apiFetch('/api/admin/system/backup-status');
+        this._cachedBackupAt = now;
+      }
+      const st = this._cachedBackupStatus;
+      const isSafe = Boolean(st?.isPersistentDisk || (st?.cloud?.configured && st?.cloud?.tokenSource === 'env'));
+
+      if (btnEl) {
+        if (isSafe) {
+          btnEl.className = 'btn bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs';
+          btnEl.textContent = '☁️ Sao lưu: ĐÃ BẬT';
+        } else {
+          btnEl.className = 'btn bg-red-600 hover:bg-red-700 text-white text-xs font-bold animate-pulse';
+          btnEl.textContent = '⚠️ Chưa bật Sao lưu!';
+        }
+      }
+
+      if (bannerEl) {
+        if (!isSafe) {
+          bannerEl.innerHTML = `
+            <div class="mb-5 p-3.5 rounded-xl bg-red-50 border-2 border-red-300 flex flex-wrap items-center justify-between gap-3">
+              <div class="text-xs sm:text-sm text-red-900">
+                🚨 <strong>CẢNH BÁO CHỐNG MẤT DỮ LIỆU:</strong> Máy chủ đang chạy trên ổ đĩa tạm (chưa gắn <code>DB_BACKUP_GITHUB_TOKEN</code> trong Render Environment). Mọi đề thi mới up hoặc điểm học sinh <strong>sẽ mất khi Render tự khởi động lại</strong> nếu thầy chưa bật Sao lưu Đám mây hoặc tải file <code>.db</code>!
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="window.SpaceXApp.openBackupCenterModal()" class="btn bg-red-600 hover:bg-red-700 text-white text-xs font-bold">
+                  🛡️ Bật sao lưu ngay
+                </button>
+                <button onclick="window.SpaceXApp.downloadDatabaseBackup()" class="btn bg-white hover:bg-red-100 text-red-800 border border-red-300 text-xs font-semibold">
+                  💾 Tải .db dự phòng
+                </button>
+              </div>
+            </div>
+          `;
+        } else if (st?.cloud?.status === 'ERROR' && st?.cloud?.lastError) {
+          bannerEl.innerHTML = `
+            <div class="mb-5 p-3 rounded-xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+              <div>⚠️ <strong>Lưu ý đồng bộ Cloud:</strong> Lần đồng bộ gần nhất báo lỗi: <code>${st.cloud.lastError}</code></div>
+              <button onclick="window.SpaceXApp.openBackupCenterModal()" class="btn bg-amber-600 hover:bg-amber-700 text-white text-xs">Kiểm tra →</button>
+            </div>
+          `;
+        } else {
+          bannerEl.innerHTML = '';
+        }
+      }
+    } catch {
+      // ignore banner fetch errors
     }
   },
 

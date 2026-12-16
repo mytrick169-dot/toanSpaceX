@@ -318,7 +318,7 @@ async function callGeminiWithRetry({ pdfBuffer, fileName, extractedText, pageIma
   const primaryModel = ENV.GEMINI_MODEL;
   const fallbackModel = ENV.GEMINI_FALLBACK_MODEL;
   const modelsToTry = Array.from(
-    new Set([primaryModel, fallbackModel, 'gemini-3.8-flash', 'gemini-3.1-pro-preview', 'gemini-flash-latest'].filter(Boolean))
+    new Set([primaryModel, fallbackModel, 'gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-pro-preview', 'gemini-flash-latest'].filter(Boolean))
   );
 
   let uploadMethod = 'inline_data';
@@ -380,6 +380,7 @@ async function callGeminiWithRetry({ pdfBuffer, fileName, extractedText, pageIma
         const response = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(90000),
           body: JSON.stringify({
             systemInstruction: {
               parts: [{ text: SYSTEM_INSTRUCTION_PROMPT }],
