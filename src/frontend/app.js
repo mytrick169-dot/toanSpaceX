@@ -1,5 +1,12 @@
 import { renderMathText } from './mathRenderer.js';
 import {
+  ZALO_GROUP_URL,
+  renderZaloIconSvg,
+  renderFloatingZaloButton,
+  renderAuthZaloCard,
+  renderPublicLandingPage,
+} from './community.js';
+import {
   renderStudentDashboardView,
   renderStudentSubjectsView,
   renderStudentChaptersView,
@@ -204,8 +211,13 @@ function renderForgotPasswordPage() {
   const lastUsername = (localStorage.getItem('spacex_last_username') || '').replace(/"/g, '&quot;');
 
   appRoot.innerHTML = `
-    <div class="min-h-screen bg-slate-50 flex flex-col justify-center py-10 px-4">
+    <div class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/40 flex flex-col justify-center py-10 px-4">
       <div class="max-w-md w-full mx-auto">
+        <div class="mb-4">
+          <button type="button" onclick="window.SpaceXApp.navigate('#/')" class="text-xs font-bold text-slate-600 hover:text-blue-700 transition inline-flex items-center gap-1">
+            ← Về trang chủ Space X Math
+          </button>
+        </div>
         <div class="text-center mb-6">
           <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-amber-500 text-white font-extrabold text-xl shadow-md mb-3">
             🔑
@@ -302,7 +314,7 @@ function renderForgotPasswordPage() {
 
           <div class="mt-6 pt-5 border-t border-slate-100 text-center space-y-2">
             <p class="text-[11px] text-slate-500">
-              Chưa có Mã VIP? Vui lòng liên hệ trực tiếp <strong>Giáo viên</strong> để được cấp.
+              Chưa có Mã VIP? Vui lòng liên hệ trực tiếp <strong>Giáo viên</strong> qua nhóm Zalo bên dưới để được cấp.
             </p>
             <button
               type="button"
@@ -313,7 +325,9 @@ function renderForgotPasswordPage() {
             </button>
           </div>
         </div>
+        ${renderAuthZaloCard('forgot')}
       </div>
+      ${renderFloatingZaloButton()}
     </div>
   `;
 }
@@ -327,10 +341,15 @@ function renderAuthPage(mode = 'login') {
   const lastUsername = localStorage.getItem('spacex_last_username') || '';
 
   appRoot.innerHTML = `
-    <div class="min-h-screen bg-slate-50 flex flex-col justify-center py-10 px-4">
+    <div class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/40 flex flex-col justify-center py-10 px-4">
       <div class="max-w-md w-full mx-auto">
-        <div class="text-center mb-6">
-          <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-blue-600 text-white font-extrabold text-xl shadow-md mb-3">
+        <div class="mb-4">
+          <button type="button" onclick="window.SpaceXApp.navigate('#/')" class="text-xs font-bold text-slate-600 hover:text-blue-700 transition inline-flex items-center gap-1">
+            ← Về trang chủ Space X Math
+          </button>
+        </div>
+        <div class="text-center mb-6 cursor-pointer" onclick="window.SpaceXApp.navigate('#/')">
+          <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-800 text-white font-extrabold text-xl shadow-md mb-3">
             SX
           </div>
           <h1 class="text-2xl font-extrabold text-slate-900">SPACE X MATH</h1>
@@ -507,9 +526,33 @@ function renderAuthPage(mode = 'login') {
           `
           }
         </div>
+        ${renderAuthZaloCard('auth')}
       </div>
+      ${renderFloatingZaloButton()}
     </div>
   `;
+}
+
+/**
+ * Render Trang chủ Công khai (#/) khi chưa đăng nhập (hiển thị ngay & cập nhật số liệu thật từ SQLite)
+ */
+async function renderHomePage() {
+  const appRoot = document.getElementById('app-root');
+  appRoot.innerHTML = renderPublicLandingPage(AppState.publicStats || null, AppState.curriculum || null);
+  try {
+    const [statsRes, currRes] = await Promise.all([
+      AppState.publicStats ? Promise.resolve(AppState.publicStats) : fetch('/api/public/stats').then((r) => (r.ok ? r.json() : null)),
+      AppState.curriculum ? Promise.resolve(AppState.curriculum) : fetch('/api/curriculum').then((r) => (r.ok ? r.json() : null)),
+    ]);
+    if (statsRes) AppState.publicStats = statsRes;
+    if (currRes) AppState.curriculum = currRes;
+    const h = window.location.hash || '';
+    if ((!AppState.token || !AppState.user) && (h === '' || h === '#/' || h === '#/home')) {
+      appRoot.innerHTML = renderPublicLandingPage(AppState.publicStats, AppState.curriculum);
+    }
+  } catch {
+    // Giữ nguyên giao diện đã render với số liệu mặc định nếu mạng chậm
+  }
 }
 
 /**
@@ -574,7 +617,10 @@ function renderAppShell(contentHtml, activeRoute = '') {
                 ? `<button id="header-backup-btn" onclick="window.SpaceXApp.openBackupCenterModal()" class="btn bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs">
                      🛡️ Sao lưu CSDL
                    </button>`
-                : ''
+                : `<a href="${ZALO_GROUP_URL}" target="_blank" rel="noopener noreferrer" class="btn bg-[#0068FF]/10 hover:bg-[#0068FF] text-[#0068FF] hover:text-white border border-[#0068FF]/25 text-xs font-extrabold">
+                     ${renderZaloIconSvg(16, 'badge')}
+                     <span class="hidden md:inline">Nhóm Zalo</span>
+                   </a>`
             }
             <button onclick="window.SpaceXApp.openProfileModal()" class="btn btn-secondary text-xs">
               🔑 Tài khoản
@@ -618,10 +664,21 @@ function renderAppShell(contentHtml, activeRoute = '') {
       <!-- Footer -->
       <footer class="bg-white border-t border-slate-200 py-4 mt-10">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between text-xs text-slate-500 gap-2">
-          <div><strong>Space X Math</strong> — Nền tảng Học tập & Luyện thi Toán THPT tự động hóa bằng Gemini AI</div>
-          <div>Bảo mật JWT • Chấm điểm tự động 3 dạng thức • GitHub Learning Activity</div>
+          <div><strong>Space X Math</strong> — Nền tảng Học tập & Luyện thi Toán THPT</div>
+          <div class="flex flex-wrap items-center gap-3">
+            <span>Chấm điểm tự động 3 dạng thức</span>
+            ${
+              !isAdmin
+                ? `<a href="${ZALO_GROUP_URL}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 font-bold text-[#0068FF] hover:underline">
+                     ${renderZaloIconSvg(15, 'badge')}
+                     <span>Nhóm Zalo hỏi bài & nhận đề</span>
+                   </a>`
+                : '<span>• Bảo mật JWT • Sao lưu CSDL</span>'
+            }
+          </div>
         </div>
       </footer>
+      ${!isAdmin && !window.location.hash.startsWith('#/student/exam-take/') ? renderFloatingZaloButton() : ''}
     </div>
   `;
   if (isAdmin) {
@@ -641,8 +698,10 @@ async function handleRouteChange() {
       renderAuthPage('register');
     } else if (rawHash === '#/forgot-password') {
       renderForgotPasswordPage();
-    } else {
+    } else if (rawHash === '#/login') {
       renderAuthPage('login');
+    } else {
+      renderHomePage();
     }
     return;
   }
@@ -651,6 +710,7 @@ async function handleRouteChange() {
   if (
     !rawHash ||
     rawHash === '#/' ||
+    rawHash === '#/home' ||
     rawHash === '#/login' ||
     rawHash === '#/register' ||
     rawHash === '#/forgot-password'

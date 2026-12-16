@@ -3,7 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Space X Math – Nền tảng Học tập & Luyện thi Toán THPT bằng AI</title>
+  <title>Space X Math – Luyện đề Toán 11 & 12 THPT Miễn Phí</title>
+  <meta name="description" content="Kho đề ôn thi Cuối HK1 và chuyên đề Toán 11, 12 chuẩn cấu trúc 3 dạng thức Bộ GD&ĐT. Làm bài trực tuyến, chấm điểm tự động thang 10, lưu nháp chống mất bài." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Space X Math – Luyện đề Toán 11 & 12 THPT Miễn Phí" />
+  <meta property="og:description" content="Trọn bộ 23 đề ôn thi Cuối HK1 Toán 12 & chuyên đề SGK mới. Chấm điểm tự động thang 10 chuẩn Bộ GD&ĐT, đăng ký nhanh không cần Email/OTP." />
+  <meta property="og:locale" content="vi_VN" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <!-- Tải Tailwind CDN & KaTeX khi có Internet, đồng thời tích hợp sẵn bộ CSS độc lập bên dưới để hoạt động 100% cả khi Offline -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
@@ -29,10 +37,41 @@
 
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       background-color: var(--bg-main);
       color: var(--text-main);
       line-height: 1.5;
+    }
+
+    .hero-grid-bg {
+      background-color: #1e40af;
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.28), transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(99, 102, 241, 0.35), transparent 50%),
+        linear-gradient(135deg, #1d4ed8 0%, #1e40af 52%, #172554 100%);
+    }
+
+    .course-card {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .course-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 14px 28px -10px rgba(15, 23, 42, 0.14);
+      border-color: #93c5fd;
+    }
+
+    .zalo-pulse-ring {
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      border: 2px solid rgba(255, 255, 255, 0.7);
+      animation: zaloPulse 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+      pointer-events: none;
+    }
+    @keyframes zaloPulse {
+      0% { transform: scale(0.92); opacity: 0.85; }
+      70% { transform: scale(1.32); opacity: 0; }
+      100% { transform: scale(1.32); opacity: 0; }
     }
 
     /* Hệ thống Component chuẩn EdTech */
@@ -322,8 +361,8 @@
   </style>
 </head>
 <body>
-  <!-- Khu vực hiển thị Thông báo (Toasts) -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2 max-w-sm"></div>
+  <!-- Khu vực hiển thị Thông báo (Toasts) - đặt cao hơn nút Zalo nổi để không bị che -->
+  <div id="toast-container" class="fixed bottom-24 right-5 z-50 space-y-2 max-w-sm"></div>
 
   <!-- Khu vực hiển thị Hộp thoại (Modals) -->
   <div id="modal-root"></div>

@@ -1,4 +1,5 @@
 import { renderMathText } from './mathRenderer.js';
+import { renderZaloBannerCard } from './community.js';
 
 /**
  * Component hiển thị GitHub-style Learning Activity Contribution Graph
@@ -187,6 +188,9 @@ export function renderStudentDashboardView(data) {
           <div class="text-xs text-slate-500 mt-1">Kỷ lục: ${stats.bestStreakDays} ngày</div>
         </div>
       </div>
+
+      <!-- Banner đồng hành nhóm Zalo Cộng đồng -->
+      ${renderZaloBannerCard({ compact: true, context: 'dashboard' })}
 
       <!-- GitHub-style Contribution Graph -->
       ${renderGithubContributionGraphHtml(contributionGraph)}
@@ -1052,6 +1056,9 @@ export function renderStudentResultView(resultData) {
           </button>
         </div>
       </div>
+
+      <!-- Thẻ mời hỏi đáp câu làm sai qua nhóm Zalo -->
+      ${renderZaloBannerCard({ compact: true, context: 'result', wrongCount: attempt.wrongCount })}
 
       <!-- Chi tiết từng câu hỏi & Đối chiếu đáp án -->
       <div class="space-y-4">

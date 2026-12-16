@@ -482,6 +482,40 @@ export async function handleApiRequest(req, res, urlObj) {
       return sendJson(res, 200, { subjects: tree, rawSubjects: subjects, rawChapters: chapters, rawLessons: lessons });
     }
 
+    // Thống kê tổng quan công khai (chỉ số lượng, không lộ thông tin cá nhân) cho Trang chủ
+    if (pathname === '/api/public/stats' && method === 'GET') {
+      const publishedExams = Number(
+        db.prepare("SELECT COUNT(*) as c FROM exams WHERE status = 'PUBLISHED'").get()?.c || 0
+      );
+      const totalQuestions = Number(
+        db.prepare("SELECT COUNT(*) as c FROM questions q JOIN exams e ON q.exam_id = e.id WHERE e.status = 'PUBLISHED'").get()?.c || 0
+      );
+      const hk1Exams = Number(
+        db
+          .prepare(
+            "SELECT COUNT(DISTINCT lesson_id) as c FROM exams WHERE status = 'PUBLISHED' AND (chapter_id = 6 OR title LIKE '%CUỐI HỌC KÌ 1%')"
+          )
+          .get()?.c || 0
+      );
+      const totalStudents = Number(
+        db.prepare('SELECT COUNT(*) as c FROM users WHERE role_id = 2').get()?.c || 0
+      );
+      const grade12Chapters = Number(
+        db.prepare('SELECT COUNT(*) as c FROM chapters WHERE subject_id = 1 AND COALESCE(is_deleted, 0) = 0').get()?.c || 0
+      );
+      const grade11Chapters = Number(
+        db.prepare('SELECT COUNT(*) as c FROM chapters WHERE subject_id = 2 AND COALESCE(is_deleted, 0) = 0').get()?.c || 0
+      );
+      return sendJson(res, 200, {
+        publishedExams,
+        totalQuestions,
+        hk1Exams,
+        totalStudents,
+        grade12Chapters,
+        grade11Chapters,
+      });
+    }
+
     // ========================================================================
     // 4. ADMIN DASHBOARD & STATISTICS (/api/admin/dashboard & /api/admin/statistics)
     // ========================================================================

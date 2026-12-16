@@ -38,15 +38,18 @@ export function renderAdminDashboardView(data) {
             Gửi đường link này cho học sinh qua Zalo / Messenger / Lớp học: bất kỳ học sinh nào có link đều có thể tự tạo tài khoản và vào làm bài ngay.
           </p>
           <div class="text-xs font-mono font-bold text-blue-700 bg-white/90 px-3 py-1.5 rounded-lg border border-blue-200 inline-block mt-1">
-            ${window.location.origin}/#/register
+            ${window.location.origin}/
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button onclick="window.SpaceXApp.copyShareLink('#/register')" class="btn btn-primary text-xs">
-            📋 Sao chép Link Đăng ký cho Học sinh
+          <button onclick="window.SpaceXApp.copyShareLink('')" class="btn btn-primary text-xs">
+            📋 Sao chép Link Trang chủ (Khuyên dùng)
+          </button>
+          <button onclick="window.SpaceXApp.copyShareLink('#/register')" class="btn btn-secondary text-xs">
+            🎓 Link Đăng ký
           </button>
           <button onclick="window.SpaceXApp.copyShareLink('#/login')" class="btn btn-secondary text-xs">
-            🔗 Sao chép Link Đăng nhập
+            🔗 Link Đăng nhập
           </button>
         </div>
       </div>
