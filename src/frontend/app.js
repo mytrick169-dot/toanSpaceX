@@ -1,6 +1,9 @@
 import { renderMathText } from './mathRenderer.js';
 import {
   ZALO_GROUP_URL,
+  HERO_SLIDE_COUNT,
+  COMMUNITY_HIGHLIGHT_COUNT,
+  renderBrandEmblemSvg,
   renderZaloIconSvg,
   renderFloatingZaloButton,
   renderAuthZaloCard,
@@ -37,6 +40,9 @@ const AppState = {
   activeExamTake: null,
   currentQuestionIdx: 0,
   countdownInterval: null,
+  heroSlideIndex: 0,
+  heroSlideInterval: null,
+  communityHighlightIndex: 0,
   selectedPdfBase64: null,
   selectedPdfName: '',
   currentAdminExamDetail: null,
@@ -148,6 +154,48 @@ function stopExamCountdown() {
   }
 }
 
+function stopHeroSlider() {
+  if (AppState.heroSlideInterval) {
+    clearInterval(AppState.heroSlideInterval);
+    AppState.heroSlideInterval = null;
+  }
+}
+
+function applyHeroSlideDom(idx) {
+  const safeIdx = ((idx % HERO_SLIDE_COUNT) + HERO_SLIDE_COUNT) % HERO_SLIDE_COUNT;
+  AppState.heroSlideIndex = safeIdx;
+  const slides = document.querySelectorAll('[data-hero-slide]');
+  if (!slides.length) return;
+  slides.forEach((el) => {
+    const isMatch = Number(el.getAttribute('data-hero-slide')) === safeIdx;
+    el.classList.toggle('is-active', isMatch);
+  });
+  document.querySelectorAll('[data-hero-dot]').forEach((dot) => {
+    const isMatch = Number(dot.getAttribute('data-hero-dot')) === safeIdx;
+    dot.classList.toggle('bg-[#f1bc7a]', isMatch);
+    dot.classList.toggle('border-white', isMatch);
+    dot.classList.toggle('bg-transparent', !isMatch);
+    dot.classList.toggle('border-white/80', !isMatch);
+  });
+}
+
+function startHeroSlider() {
+  stopHeroSlider();
+  applyHeroSlideDom(AppState.heroSlideIndex || 0);
+  AppState.heroSlideInterval = setInterval(() => {
+    const h = window.location.hash || '';
+    if (AppState.token && AppState.user) {
+      stopHeroSlider();
+      return;
+    }
+    if (h !== '' && h !== '#/' && h !== '#/home') {
+      stopHeroSlider();
+      return;
+    }
+    applyHeroSlideDom((AppState.heroSlideIndex || 0) + 1);
+  }, 6000);
+}
+
 async function logout(redirect = true) {
   stopExamCountdown();
   try {
@@ -211,24 +259,26 @@ function renderForgotPasswordPage() {
   const lastUsername = (localStorage.getItem('spacex_last_username') || '').replace(/"/g, '&quot;');
 
   appRoot.innerHTML = `
-    <div class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/40 flex flex-col justify-center py-10 px-4">
+    <div class="min-h-screen bg-[#faf6f0] flex flex-col">
+      <div class="h-2 bg-[#b22830] border-b border-[#f1bc7a]/60"></div>
+      <div class="flex-1 flex flex-col justify-center py-10 px-4">
       <div class="max-w-md w-full mx-auto">
         <div class="mb-4">
-          <button type="button" onclick="window.SpaceXApp.navigate('#/')" class="text-xs font-bold text-slate-600 hover:text-blue-700 transition inline-flex items-center gap-1">
+          <button type="button" onclick="window.SpaceXApp.navigate('#/')" class="text-xs font-bold text-[#6c584c] hover:text-[#b22830] transition inline-flex items-center gap-1">
             ← Về trang chủ Space X Math
           </button>
         </div>
         <div class="text-center mb-6">
-          <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-amber-500 text-white font-extrabold text-xl shadow-md mb-3">
-            🔑
+          <div class="inline-flex items-center justify-center mb-3 cursor-pointer" onclick="window.SpaceXApp.navigate('#/')">
+            ${renderBrandEmblemSvg(92, 'dark')}
           </div>
-          <h1 class="text-2xl font-extrabold text-slate-900">Khôi phục Mật khẩu</h1>
-          <p class="text-sm text-slate-500 mt-1">
+          <h1 class="font-display text-3xl font-extrabold uppercase tracking-wide text-[#53382c]">Khôi phục Mật khẩu</h1>
+          <p class="text-sm text-[#6c584c] mt-1">
             Nhập tên đăng nhập và <strong>Mã VIP</strong> do Giáo viên cấp để tạo mật khẩu mới.
           </p>
         </div>
 
-        <div class="card p-6 sm:p-8 shadow-lg border-slate-200">
+        <div class="card p-6 sm:p-8 shadow-lg border-[#e0d2bf]">
           <!-- BƯỚC 1: Xác thực Mã VIP -->
           <form id="forgot-step1" onsubmit="window.SpaceXApp.submitForgotVerify(event)" class="space-y-4">
             <div>
@@ -269,11 +319,11 @@ function renderForgotPasswordPage() {
             </div>
             <div>
               <div class="flex items-center justify-between mb-1">
-                <label class="block text-xs font-bold text-blue-700">Mật khẩu mới (Tối thiểu 6 ký tự)</label>
+                <label class="block text-xs font-bold text-[#8f1d24]">Mật khẩu mới (Tối thiểu 6 ký tự)</label>
                 <button
                   type="button"
                   onclick="window.SpaceXApp.togglePasswordField('forgot-newpwd', this)"
-                  class="text-[11px] font-semibold text-blue-600 hover:underline"
+                  class="text-[11px] font-semibold text-[#b22830] hover:underline"
                 >
                   👁️ Hiện mật khẩu
                 </button>
@@ -285,11 +335,11 @@ function renderForgotPasswordPage() {
                 required
                 minlength="6"
                 placeholder="Nhập mật khẩu mới"
-                class="input border-blue-300"
+                class="input border-[#d8b8a8]"
               />
             </div>
             <div>
-              <label class="block text-xs font-bold text-blue-700 mb-1">Nhập lại mật khẩu mới</label>
+              <label class="block text-xs font-bold text-[#8f1d24] mb-1">Nhập lại mật khẩu mới</label>
               <input
                 id="forgot-confirmpwd"
                 type="password"
@@ -297,7 +347,7 @@ function renderForgotPasswordPage() {
                 required
                 minlength="6"
                 placeholder="Nhập lại mật khẩu mới"
-                class="input border-blue-300"
+                class="input border-[#d8b8a8]"
               />
             </div>
             <button id="forgot-step2-btn" type="submit" class="btn btn-primary w-full py-2.5 text-sm font-bold">
@@ -327,6 +377,7 @@ function renderForgotPasswordPage() {
         </div>
         ${renderAuthZaloCard('forgot')}
       </div>
+      </div>
       ${renderFloatingZaloButton()}
     </div>
   `;
@@ -341,38 +392,40 @@ function renderAuthPage(mode = 'login') {
   const lastUsername = localStorage.getItem('spacex_last_username') || '';
 
   appRoot.innerHTML = `
-    <div class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/40 flex flex-col justify-center py-10 px-4">
+    <div class="min-h-screen bg-[#faf6f0] flex flex-col">
+      <div class="h-2 bg-[#b22830] border-b border-[#f1bc7a]/60"></div>
+      <div class="flex-1 flex flex-col justify-center py-10 px-4">
       <div class="max-w-md w-full mx-auto">
         <div class="mb-4">
-          <button type="button" onclick="window.SpaceXApp.navigate('#/')" class="text-xs font-bold text-slate-600 hover:text-blue-700 transition inline-flex items-center gap-1">
+          <button type="button" onclick="window.SpaceXApp.navigate('#/')" class="text-xs font-bold text-[#6c584c] hover:text-[#b22830] transition inline-flex items-center gap-1">
             ← Về trang chủ Space X Math
           </button>
         </div>
         <div class="text-center mb-6 cursor-pointer" onclick="window.SpaceXApp.navigate('#/')">
-          <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-800 text-white font-extrabold text-xl shadow-md mb-3">
-            SX
+          <div class="inline-flex items-center justify-center mb-2.5">
+            ${renderBrandEmblemSvg(104, 'dark')}
           </div>
-          <h1 class="text-2xl font-extrabold text-slate-900">SPACE X MATH</h1>
-          <p class="text-sm text-slate-500 mt-1">
-            Nền tảng Học tập & Luyện thi Toán THPT Trực tuyến ứng dụng Trí tuệ Nhân tạo (AI)
+          <h1 class="font-display text-3xl font-extrabold uppercase tracking-wider text-[#53382c]">SPACE X MATH</h1>
+          <p class="text-xs sm:text-sm text-[#6c584c] mt-1">
+            Nền tảng Học tập & Luyện thi Toán THPT Trực tuyến Miễn phí
           </p>
         </div>
 
-        <div class="card p-6 sm:p-8 shadow-lg border-slate-200">
+        <div class="card p-6 sm:p-8 shadow-lg border-[#e0d2bf]">
           <!-- Chuyển đổi Đăng nhập / Đăng ký -->
-          <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-6">
+          <div class="grid grid-cols-2 gap-1.5 p-1 bg-[#f2e9dc] rounded-lg mb-6">
             <button
               onclick="window.SpaceXApp.navigate('#/login')"
-              class="py-2 rounded-lg text-sm font-bold transition ${
-                isLogin ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'
+              class="py-2 rounded-md text-xs sm:text-sm font-extrabold uppercase tracking-wide transition ${
+                isLogin ? 'bg-[#b22830] text-white shadow-sm' : 'text-[#5d493e] hover:text-[#b22830]'
               }"
             >
               Đăng nhập
             </button>
             <button
               onclick="window.SpaceXApp.navigate('#/register')"
-              class="py-2 rounded-lg text-sm font-bold transition ${
-                !isLogin ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'
+              class="py-2 rounded-md text-xs sm:text-sm font-extrabold uppercase tracking-wide transition ${
+                !isLogin ? 'bg-[#b22830] text-white shadow-sm' : 'text-[#5d493e] hover:text-[#b22830]'
               }"
             >
               Đăng ký Học sinh
@@ -402,7 +455,7 @@ function renderAuthPage(mode = 'login') {
                   <button
                     type="button"
                     onclick="window.SpaceXApp.togglePasswordField('auth-password', this)"
-                    class="text-[11px] font-semibold text-blue-600 hover:underline"
+                    class="text-[11px] font-semibold text-[#b22830] hover:underline"
                   >
                     👁️ Hiện mật khẩu
                   </button>
@@ -439,7 +492,7 @@ function renderAuthPage(mode = 'login') {
               <button
                 type="button"
                 onclick="window.SpaceXApp.navigate('#/register')"
-                class="btn btn-secondary w-full py-2.5 text-xs font-bold text-blue-600 border-blue-200 hover:bg-blue-50"
+                class="btn btn-secondary w-full py-2.5 text-xs font-bold text-[#b22830] border-[#dfc9ad] hover:bg-[#f5ece0]"
               >
                 🎓 Nhấn vào đây để Tạo tài khoản Học sinh mới →
               </button>
@@ -482,8 +535,8 @@ function renderAuthPage(mode = 'login') {
                   />
                 </div>
               </div>
-              <div class="pt-2 border-t border-slate-100">
-                <label class="block text-xs font-bold text-blue-700 mb-1">Tên đăng nhập (Username dùng để đăng nhập)</label>
+              <div class="pt-2 border-t border-[#efe5d8]">
+                <label class="block text-xs font-bold text-[#8f1d24] mb-1">Tên đăng nhập (Username dùng để đăng nhập)</label>
                 <input
                   id="reg-username"
                   name="username"
@@ -491,16 +544,16 @@ function renderAuthPage(mode = 'login') {
                   autocomplete="username"
                   required
                   placeholder="Ví dụ: an12a1 (chữ không dấu & số)"
-                  class="input border-blue-300"
+                  class="input border-[#d8b8a8]"
                 />
               </div>
               <div>
                 <div class="flex items-center justify-between mb-1">
-                  <label class="block text-xs font-bold text-blue-700">Mật khẩu (Tối thiểu 6 ký tự)</label>
+                  <label class="block text-xs font-bold text-[#8f1d24]">Mật khẩu (Tối thiểu 6 ký tự)</label>
                   <button
                     type="button"
                     onclick="window.SpaceXApp.togglePasswordField('reg-password', this)"
-                    class="text-[11px] font-semibold text-blue-600 hover:underline"
+                    class="text-[11px] font-semibold text-[#b22830] hover:underline"
                   >
                     👁️ Hiện mật khẩu
                   </button>
@@ -513,7 +566,7 @@ function renderAuthPage(mode = 'login') {
                   required
                   minlength="6"
                   placeholder="Nhập mật khẩu (ít nhất 6 ký tự)"
-                  class="input border-blue-300"
+                  class="input border-[#d8b8a8]"
                 />
               </div>
               <p class="text-xs text-slate-500">
@@ -528,6 +581,7 @@ function renderAuthPage(mode = 'login') {
         </div>
         ${renderAuthZaloCard('auth')}
       </div>
+      </div>
       ${renderFloatingZaloButton()}
     </div>
   `;
@@ -538,17 +592,21 @@ function renderAuthPage(mode = 'login') {
  */
 async function renderHomePage() {
   const appRoot = document.getElementById('app-root');
+  AppState.heroSlideIndex = 0;
   appRoot.innerHTML = renderPublicLandingPage(AppState.publicStats || null, AppState.curriculum || null);
+  startHeroSlider();
   try {
     const [statsRes, currRes] = await Promise.all([
       AppState.publicStats ? Promise.resolve(AppState.publicStats) : fetch('/api/public/stats').then((r) => (r.ok ? r.json() : null)),
       AppState.curriculum ? Promise.resolve(AppState.curriculum) : fetch('/api/curriculum').then((r) => (r.ok ? r.json() : null)),
     ]);
+    const hasFresh = Boolean((!AppState.publicStats && statsRes) || (!AppState.curriculum && currRes));
     if (statsRes) AppState.publicStats = statsRes;
     if (currRes) AppState.curriculum = currRes;
     const h = window.location.hash || '';
-    if ((!AppState.token || !AppState.user) && (h === '' || h === '#/' || h === '#/home')) {
+    if (hasFresh && (!AppState.token || !AppState.user) && (h === '' || h === '#/' || h === '#/home')) {
       appRoot.innerHTML = renderPublicLandingPage(AppState.publicStats, AppState.curriculum);
+      applyHeroSlideDom(AppState.heroSlideIndex || 0);
     }
   } catch {
     // Giữ nguyên giao diện đã render với số liệu mặc định nếu mạng chậm
@@ -584,55 +642,53 @@ function renderAppShell(contentHtml, activeRoute = '') {
       ];
 
   appRoot.innerHTML = `
-    <div class="min-h-screen flex flex-col bg-slate-50">
-      <!-- Top Header -->
-      <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="min-h-screen flex flex-col bg-[#faf6f0]">
+      <!-- Top Header (Đỏ đô đặc trưng đồng bộ trang chủ) -->
+      <header class="hl-header sticky top-0 z-30">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div class="flex items-center gap-3 cursor-pointer" onclick="window.SpaceXApp.navigate('${
             isAdmin ? '#/admin/dashboard' : '#/student/dashboard'
           }')">
-            <div class="w-9 h-9 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center text-sm shadow-sm">
-              SX
-            </div>
-            <div>
-              <div class="font-extrabold text-slate-900 text-base leading-none flex items-center gap-2">
+            ${renderBrandEmblemSvg(72, 'header')}
+            <div class="hidden sm:block">
+              <div class="font-display font-extrabold text-white text-lg leading-none tracking-wider flex items-center gap-2 uppercase">
                 SPACE X MATH
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                  isAdmin ? 'bg-indigo-100 text-indigo-800' : 'bg-blue-100 text-blue-800'
+                <span class="px-2 py-0.5 rounded-[3px] font-sans text-[10px] font-extrabold uppercase tracking-normal ${
+                  isAdmin ? 'bg-[#53382c] text-[#f1bc7a] border border-[#f1bc7a]/40' : 'bg-[#f1bc7a] text-[#3a1c11]'
                 }">
                   ${isAdmin ? 'Giáo viên / Admin' : 'Học sinh THPT'}
                 </span>
               </div>
-              <div class="text-[11px] text-slate-500 mt-0.5">AI-Powered Exam & Learning Platform</div>
+              <div class="text-[11px] text-[#f6dfd0] mt-0.5">AI-Powered Exam & Learning Platform</div>
             </div>
           </div>
 
-          <div class="flex items-center gap-3">
-            <div class="hidden sm:block text-right">
-              <div class="text-xs font-bold text-slate-900">${user?.fullName || ''}</div>
-              <div class="text-[11px] text-slate-500">@${user?.username || ''} • ${user?.className || ''}</div>
+          <div class="flex items-center gap-2 sm:gap-2.5">
+            <div class="hidden md:block text-right pr-1">
+              <div class="text-xs font-bold text-white">${user?.fullName || ''}</div>
+              <div class="text-[11px] text-[#f6dfd0]">@${user?.username || ''} • ${user?.className || ''}</div>
             </div>
             ${
               isAdmin
-                ? `<button id="header-backup-btn" onclick="window.SpaceXApp.openBackupCenterModal()" class="btn bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs">
+                ? `<button id="header-backup-btn" onclick="window.SpaceXApp.openBackupCenterModal()" class="btn bg-emerald-50 hover:bg-white text-emerald-900 border border-emerald-200 text-xs font-bold">
                      🛡️ Sao lưu CSDL
                    </button>`
-                : `<a href="${ZALO_GROUP_URL}" target="_blank" rel="noopener noreferrer" class="btn bg-[#0068FF]/10 hover:bg-[#0068FF] text-[#0068FF] hover:text-white border border-[#0068FF]/25 text-xs font-extrabold">
+                : `<a href="${ZALO_GROUP_URL}" target="_blank" rel="noopener noreferrer" class="btn bg-white hover:bg-[#f1bc7a] text-[#0068FF] hover:text-[#2d1e17] border border-white/80 text-xs font-extrabold shadow-sm">
                      ${renderZaloIconSvg(16, 'badge')}
                      <span class="hidden md:inline">Nhóm Zalo</span>
                    </a>`
             }
-            <button onclick="window.SpaceXApp.openProfileModal()" class="btn btn-secondary text-xs">
+            <button onclick="window.SpaceXApp.openProfileModal()" class="btn bg-white/15 hover:bg-white/25 text-white border border-white/30 text-xs">
               🔑 Tài khoản
             </button>
-            <button onclick="window.SpaceXApp.logout()" class="btn bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-700 text-xs">
+            <button onclick="window.SpaceXApp.logout()" class="btn bg-[#53382c] hover:bg-[#3b251c] text-[#f6d9b3] border border-[#f1bc7a]/25 text-xs">
               Đăng xuất
             </button>
           </div>
         </div>
 
-        <!-- Sub-navigation Bar -->
-        <div class="bg-slate-50/80 border-t border-slate-200/80">
+        <!-- Sub-navigation Bar (Kem ấm, tab đang chọn đỏ đô) -->
+        <div class="bg-[#f3ece2] border-t border-[#8c1c23]/30">
           <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto py-1.5">
             ${navItems
               .map((item) => {
@@ -640,10 +696,10 @@ function renderAppShell(contentHtml, activeRoute = '') {
                 return `
                   <button
                     onclick="window.SpaceXApp.navigate('${item.hash}')"
-                    class="px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
+                    class="px-3.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition ${
                       isActive
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
+                        ? 'bg-[#b22830] text-white shadow-sm'
+                        : 'text-[#4d372c] hover:bg-[#e5d9c8] hover:text-[#2d1e17]'
                     }"
                   >
                     ${item.label}
@@ -661,15 +717,15 @@ function renderAppShell(contentHtml, activeRoute = '') {
         ${contentHtml}
       </main>
 
-      <!-- Footer -->
-      <footer class="bg-white border-t border-slate-200 py-4 mt-10">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between text-xs text-slate-500 gap-2">
-          <div><strong>Space X Math</strong> — Nền tảng Học tập & Luyện thi Toán THPT</div>
+      <!-- Footer Nâu Espresso -->
+      <footer class="bg-[#53382c] border-t border-[#3b251c] py-4 mt-10 text-[#efe1d3]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between text-xs gap-2">
+          <div><strong class="text-white">Space X Math</strong> — Nền tảng Học tập & Luyện thi Toán THPT</div>
           <div class="flex flex-wrap items-center gap-3">
             <span>Chấm điểm tự động 3 dạng thức</span>
             ${
               !isAdmin
-                ? `<a href="${ZALO_GROUP_URL}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 font-bold text-[#0068FF] hover:underline">
+                ? `<a href="${ZALO_GROUP_URL}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 font-bold text-[#f1bc7a] hover:text-white transition">
                      ${renderZaloIconSvg(15, 'badge')}
                      <span>Nhóm Zalo hỏi bài & nhận đề</span>
                    </a>`
@@ -691,6 +747,7 @@ function renderAppShell(contentHtml, activeRoute = '') {
  */
 async function handleRouteChange() {
   stopExamCountdown();
+  stopHeroSlider();
   const rawHash = window.location.hash || '';
 
   if (!AppState.token || !AppState.user) {
@@ -3158,10 +3215,10 @@ Quy tắc bắt buộc:
 
       if (btnEl) {
         if (isSafe) {
-          btnEl.className = 'btn bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs';
+          btnEl.className = 'btn bg-emerald-50 hover:bg-white text-emerald-900 border border-emerald-200 text-xs font-bold';
           btnEl.textContent = '☁️ Sao lưu: ĐÃ BẬT';
         } else {
-          btnEl.className = 'btn bg-red-600 hover:bg-red-700 text-white text-xs font-bold animate-pulse';
+          btnEl.className = 'btn bg-amber-300 hover:bg-amber-200 text-[#4a0d12] border-2 border-white text-xs font-black animate-pulse shadow-md';
           btnEl.textContent = '⚠️ Chưa bật Sao lưu!';
         }
       }
@@ -3565,6 +3622,52 @@ Quy tắc bắt buộc:
     } catch (err) {
       showToast(err.message, 'error');
     }
+  },
+
+  setHeroSlide(idx) {
+    applyHeroSlideDom(idx);
+    startHeroSlider();
+  },
+
+  stepHeroSlide(delta) {
+    applyHeroSlideDom((AppState.heroSlideIndex || 0) + delta);
+    startHeroSlider();
+  },
+
+  toggleLandingMenu() {
+    const el = document.getElementById('hl-mobile-menu');
+    if (el) el.classList.toggle('hidden');
+  },
+
+  handleLandingSearch(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const raw = (document.getElementById('hl-search-input')?.value || '').trim().toLowerCase();
+    if (!raw) {
+      document.getElementById('landing-hk1')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    if (/zalo|nhóm|nhom|cộng đồng|cong dong|hỏi|hoi/.test(raw)) {
+      document.getElementById('landing-community')?.scrollIntoView({ behavior: 'smooth' });
+    } else if (/11|lượng giác|luong giac|dãy|day|giới hạn|gioi han|logarit|mũ|mu/.test(raw)) {
+      document.getElementById('band-toan11')?.scrollIntoView({ behavior: 'smooth' });
+    } else if (/12|oxyz|tích phân|tich phan|nguyên hàm|nguyen ham|đạo hàm|dao ham|vecto/.test(raw)) {
+      document.getElementById('band-toan12')?.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      document.getElementById('landing-hk1')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  },
+
+  setCommunityHighlight(idx) {
+    const safeIdx = ((idx % COMMUNITY_HIGHLIGHT_COUNT) + COMMUNITY_HIGHLIGHT_COUNT) % COMMUNITY_HIGHLIGHT_COUNT;
+    AppState.communityHighlightIndex = safeIdx;
+    document.querySelectorAll('[data-comm-slide]').forEach((el) => {
+      el.classList.toggle('hidden', Number(el.getAttribute('data-comm-slide')) !== safeIdx);
+    });
+    document.querySelectorAll('[data-comm-dot]').forEach((dot) => {
+      const isMatch = Number(dot.getAttribute('data-comm-dot')) === safeIdx;
+      dot.classList.toggle('bg-[#f1bc7a]', isMatch);
+      dot.classList.toggle('bg-white/40', !isMatch);
+    });
   },
 
   async saveGeminiAiConfig(e) {

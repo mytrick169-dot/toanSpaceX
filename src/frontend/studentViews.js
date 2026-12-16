@@ -136,24 +136,24 @@ export function renderStudentDashboardView(data) {
   return `
     <div class="space-y-6">
       <!-- Banner chào mừng học sinh -->
-      <div class="card p-6 bg-gradient-to-r from-blue-600 to-blue-800 text-white border-0 shadow-md">
+      <div class="card p-6 bg-gradient-to-r from-[#b22830] via-[#8f1d24] to-[#53382c] text-white border-0 shadow-md">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-xs font-medium mb-2">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#f1bc7a]/20 border border-[#f1bc7a]/35 text-[#fce0be] text-xs font-semibold mb-2">
               <span>Lớp ${user.className || '12A1'}</span>
               <span>•</span>
               <span>Chuỗi học tập: ${stats.streakDays} ngày liên tiếp</span>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-bold">Xin chào, ${user.fullName}!</h1>
-            <p class="text-blue-100 text-sm mt-1">
+            <h1 class="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-wide">Xin chào, ${user.fullName}!</h1>
+            <p class="text-[#f7e5d7] text-sm mt-1">
               Hôm nay bạn đã sẵn sàng chinh phục các chuyên đề Toán THPT cùng Space X Math chưa?
             </p>
           </div>
-          <div class="flex items-center gap-2.5">
-            <button onclick="window.SpaceXApp.navigate('#/student/exams')" class="btn bg-white text-blue-700 hover:bg-blue-50 font-semibold">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="window.SpaceXApp.navigate('#/student/exams')" class="btn bg-[#f1bc7a] text-[#3a1c11] hover:bg-white font-extrabold">
               Vào luyện đề ngay →
             </button>
-            <button onclick="window.SpaceXApp.openProfileModal()" class="btn bg-blue-700/60 text-white border border-white/25 hover:bg-blue-700">
+            <button onclick="window.SpaceXApp.openProfileModal()" class="btn bg-white/15 text-white border border-white/30 hover:bg-white/25">
               Đổi mật khẩu / Biệt danh
             </button>
           </div>
@@ -169,7 +169,7 @@ export function renderStudentDashboardView(data) {
         </div>
         <div class="card p-4">
           <div class="text-xs font-medium text-slate-500">Tổng số lượt nộp bài</div>
-          <div class="text-2xl font-bold text-blue-600 mt-1">${stats.totalSubmissions}</div>
+          <div class="text-2xl font-bold text-[#b22830] mt-1">${stats.totalSubmissions}</div>
           <div class="text-xs text-slate-500 mt-1">Lượt nộp hợp lệ</div>
         </div>
         <div class="card p-4">
@@ -202,7 +202,7 @@ export function renderStudentDashboardView(data) {
           <div class="card p-6">
             <div class="flex items-center justify-between mb-4">
               <h3 class="text-lg font-bold text-slate-900">Những bài tập chưa hoàn thành</h3>
-              <button onclick="window.SpaceXApp.navigate('#/student/exams')" class="text-sm font-semibold text-blue-600 hover:underline">
+              <button onclick="window.SpaceXApp.navigate('#/student/exams')" class="text-sm font-semibold text-[#b22830] hover:underline">
                 Xem tất cả đề →
               </button>
             </div>
@@ -343,10 +343,10 @@ export function renderStudentSubjectsView(curriculum) {
         ${subjects
           .map(
             (s) => `
-          <div class="card p-6 hover:border-blue-400 transition flex flex-col justify-between">
+          <div class="card p-6 hover:border-[#b22830]/60 transition flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between mb-3">
-                <span class="px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-bold">
+                <span class="px-3 py-1 rounded-full bg-[#f5e6d8] text-[#8f1d24] text-xs font-bold border border-[#e3cbb6]">
                   Khối lớp ${s.grade}
                 </span>
                 <span class="text-xs text-slate-500">${s.chapters.length} chương học</span>
@@ -416,7 +416,7 @@ export function renderStudentChaptersView(curriculum, selectedSubjectId = null) 
     <div class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div class="text-xs text-blue-600 font-bold mb-1">
+          <div class="text-xs text-[#b22830] font-bold mb-1">
             ${activeSubject?.name} THPT → ${activeSubject?.chapters?.length || 0} Chương & Chuyên đề lớn → Chọn Tiết học → Làm bài
           </div>
           <h1 class="text-2xl font-bold text-slate-900">${titleText}</h1>
@@ -444,8 +444,8 @@ export function renderStudentChaptersView(curriculum, selectedSubjectId = null) 
               onclick="window.SpaceXApp.selectSubjectAndNavigate(${s.id})"
               class="px-5 py-2.5 text-sm font-bold rounded-xl transition flex items-center gap-2 ${
                 isCurrent
-                  ? 'bg-blue-600 text-white shadow-md'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                  ? 'bg-[#b22830] text-white shadow-md'
+                  : 'bg-white border border-[#dfd2c0] text-[#4d372c] hover:bg-[#f5ece0]'
               }"
             >
               <span>${s.grade === 11 ? '📗' : '📘'}</span>
@@ -999,7 +999,7 @@ export function renderStudentResultView(resultData) {
   return `
     <div class="space-y-6">
       <!-- Bảng điểm tổng kết -->
-      <div class="card p-6 border-2 border-blue-200 bg-gradient-to-br from-white to-blue-50/40">
+      <div class="card p-6 border-2 border-[#e0cbb2] bg-gradient-to-br from-white to-[#faf3e9]">
         <div class="flex flex-wrap items-center justify-between gap-6">
           <div class="space-y-1">
             <div class="flex items-center gap-2">
@@ -1008,16 +1008,16 @@ export function renderStudentResultView(resultData) {
               </span>
               <span class="text-xs text-slate-500">Nộp lúc: ${attempt.submittedAt ? attempt.submittedAt.replace('T', ' ').slice(0, 19) : ''}</span>
             </div>
-            <h1 class="text-2xl font-bold text-slate-900">${exam.title}</h1>
-            <p class="text-sm text-slate-600">
+            <h1 class="text-2xl font-bold text-[#2d1e17]">${exam.title}</h1>
+            <p class="text-sm text-[#614d42]">
               Học sinh: <strong>${attempt.studentName || ''}</strong> • Thời gian hoàn thành: <strong>${Math.max(1, Math.round(attempt.durationSpentSeconds / 60))} phút (${attempt.durationSpentSeconds}s)</strong>
             </p>
           </div>
 
           <div class="flex items-center gap-4">
-            <div class="px-6 py-4 rounded-2xl bg-blue-600 text-white text-center shadow">
-              <div class="text-xs uppercase font-semibold text-blue-100">Tổng điểm</div>
-              <div class="text-3xl font-extrabold">${attempt.totalScore}<span class="text-base font-normal text-blue-200">/10</span></div>
+            <div class="px-6 py-4 rounded-xl bg-gradient-to-br from-[#b22830] to-[#53382c] text-white text-center shadow-md border border-[#f1bc7a]/30">
+              <div class="text-xs uppercase font-bold tracking-wider text-[#f1bc7a]">Tổng điểm</div>
+              <div class="text-3xl font-extrabold">${attempt.totalScore}<span class="text-base font-normal text-[#f5dfd0]">/10</span></div>
             </div>
           </div>
         </div>

@@ -4,6 +4,30 @@
  */
 export const ZALO_GROUP_URL = 'https://zalo.me/g/ow5tmp2mjni9wuupcmzc';
 export const ZALO_GROUP_NAME = 'Cộng đồng Toán THPT – Space X Math';
+export const HERO_SLIDE_COUNT = 3;
+export const COMMUNITY_HIGHLIGHT_COUNT = 3;
+
+/**
+ * Huy hiệu logo hình bầu dục nguyên bản của Space X Math (SVG sắc nét, không phụ thuộc ảnh ngoài)
+ */
+export function renderBrandEmblemSvg(width = 104, variant = 'header') {
+  const height = Math.round(width * 0.62);
+  const strokeMain = variant === 'dark' ? '#b22830' : '#ffffff';
+  const strokeAccent = '#f1bc7a';
+  const fillBg = variant === 'dark' ? '#b22830' : '#9c1f26';
+  const textFill = '#ffffff';
+  return `
+    <svg width="${width}" height="${height}" viewBox="0 0 130 80" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Space X Math" class="shrink-0">
+      <ellipse cx="65" cy="40" rx="62" ry="37" fill="${fillBg}" stroke="${strokeMain}" stroke-width="2.6"/>
+      <ellipse cx="65" cy="40" rx="56.5" ry="31.5" stroke="${strokeAccent}" stroke-width="1" stroke-opacity="0.82"/>
+      <path d="M32 25C47 13 83 13 98 25" stroke="${strokeAccent}" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="65" cy="17.5" r="2.6" fill="${strokeAccent}"/>
+      <text x="65" y="44" text-anchor="middle" font-family="'Barlow Condensed', 'Be Vietnam Pro', Arial, sans-serif" font-weight="800" font-size="20.5" fill="${textFill}" letter-spacing="1.6">SPACE X</text>
+      <line x1="28" y1="49.5" x2="102" y2="49.5" stroke="${strokeAccent}" stroke-width="0.9" stroke-opacity="0.72"/>
+      <text x="65" y="61.5" text-anchor="middle" font-family="'Be Vietnam Pro', Arial, sans-serif" font-weight="800" font-size="10.2" fill="${strokeAccent}" letter-spacing="3.2">MATH</text>
+    </svg>
+  `;
+}
 
 /**
  * Biểu tượng Zalo vector sắc nét (không phụ thuộc ảnh ngoài)
@@ -36,7 +60,7 @@ export function renderFloatingZaloButton() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Tham gia nhóm Zalo Cộng đồng Space X Math"
-      class="zalo-fab fixed bottom-5 right-5 z-40 group inline-flex items-center gap-2.5 pl-2.5 pr-4 py-2 rounded-full bg-[#0068FF] hover:bg-[#0052CC] text-white shadow-xl shadow-blue-600/35 border-2 border-white transition-all duration-200 hover:-translate-y-0.5"
+      class="zalo-fab fixed bottom-5 right-5 z-40 group inline-flex items-center gap-2.5 p-1.5 sm:pl-2 sm:pr-4 sm:py-1.5 rounded-full bg-[#0068FF] hover:bg-[#0052CC] text-white shadow-xl shadow-[#261710]/30 border-2 border-[#faf6f0] transition-all duration-200 hover:-translate-y-0.5"
     >
       <span class="relative flex items-center justify-center w-9 h-9 rounded-full bg-white/15">
         <span class="zalo-pulse-ring"></span>
@@ -51,7 +75,7 @@ export function renderFloatingZaloButton() {
 }
 
 /**
- * Thẻ mời gọn lịch sự đặt dưới form Đăng nhập / Đăng ký
+ * Thẻ mời gọn lịch sự đặt dưới form Đăng nhập / Đăng ký / Quên mật khẩu
  */
 export function renderAuthZaloCard(variant = 'auth') {
   const title =
@@ -68,20 +92,20 @@ export function renderAuthZaloCard(variant = 'auth') {
       href="${ZALO_GROUP_URL}"
       target="_blank"
       rel="noopener noreferrer"
-      class="mt-4 flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white hover:bg-blue-50/70 border border-blue-200/80 shadow-sm transition group"
+      class="mt-4 flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white hover:bg-[#fdf9f3] border border-[#dfd2c0] hover:border-[#b22830]/50 shadow-sm transition group"
     >
       <div class="flex items-center gap-3 min-w-0">
         ${renderZaloIconSvg(38, 'badge')}
         <div class="min-w-0 text-left">
-          <div class="text-xs font-extrabold text-slate-900 group-hover:text-[#0068FF] transition truncate">
+          <div class="text-xs font-extrabold text-[#2d1e17] group-hover:text-[#b22830] transition truncate">
             ${title}
           </div>
-          <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">
+          <div class="text-[11px] text-[#6c584c] mt-0.5 leading-snug">
             ${desc}
           </div>
         </div>
       </div>
-      <span class="shrink-0 px-3 py-1.5 rounded-lg bg-[#0068FF] text-white text-[11px] font-bold group-hover:bg-[#0052CC] transition">
+      <span class="shrink-0 px-3 py-1.5 rounded-md bg-[#0068FF] text-white text-[11px] font-bold group-hover:bg-[#0052CC] transition">
         Vào ngay →
       </span>
     </a>
@@ -104,20 +128,20 @@ export function renderZaloBannerCard({ compact = false, context = 'dashboard', w
     : 'Nơi tổng hợp bộ đề ôn thi Cuối HK1 & THPT Quốc gia mới nhất, giải đáp thắc mắc bài tập, chia sẻ mẹo giải nhanh và thông báo lịch thi thử.';
 
   return `
-    <div class="rounded-2xl ${compact ? 'p-4' : 'p-5'} bg-gradient-to-r from-[#0068FF]/8 via-blue-50 to-indigo-50 border border-[#0068FF]/25 flex flex-wrap items-center justify-between gap-4">
+    <div class="rounded-xl ${compact ? 'p-4' : 'p-5'} bg-gradient-to-r from-[#fffdf9] via-[#faf4ea] to-[#f4ebe0] border border-[#e0d2bf] border-l-4 border-l-[#b22830] shadow-sm flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-start sm:items-center gap-3.5 max-w-2xl">
-        <div class="p-1 rounded-2xl bg-white shadow-sm border border-blue-100 shrink-0">
+        <div class="p-1 rounded-xl bg-white shadow-sm border border-[#e6dccf] shrink-0">
           ${renderZaloIconSvg(compact ? 38 : 44, 'badge')}
         </div>
         <div>
-          <div class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0068FF] bg-white/90 px-2.5 py-0.5 rounded-full border border-blue-200/80 mb-1">
+          <div class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#b22830] bg-white px-2.5 py-0.5 rounded-full border border-[#e6c9be] mb-1">
             <span>●</span>
             <span>${badge}</span>
           </div>
-          <div class="${compact ? 'text-sm' : 'text-base'} font-extrabold text-slate-900 leading-snug">
+          <div class="${compact ? 'text-sm' : 'text-base'} font-extrabold text-[#2d1e17] leading-snug">
             ${heading}
           </div>
-          <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+          <p class="text-xs text-[#614d42] mt-1 leading-relaxed">
             ${sub}
           </p>
         </div>
@@ -126,7 +150,7 @@ export function renderZaloBannerCard({ compact = false, context = 'dashboard', w
         href="${ZALO_GROUP_URL}"
         target="_blank"
         rel="noopener noreferrer"
-        class="btn bg-[#0068FF] hover:bg-[#0052CC] text-white px-4 py-2.5 text-xs font-extrabold shadow-md shadow-blue-600/20 shrink-0"
+        class="btn bg-[#0068FF] hover:bg-[#0052CC] text-white px-4 py-2.5 text-xs font-extrabold shadow-md shadow-blue-900/15 shrink-0"
       >
         ${renderZaloIconSvg(18, 'white')}
         <span>Tham gia nhóm Zalo →</span>
@@ -136,7 +160,8 @@ export function renderZaloBannerCard({ compact = false, context = 'dashboard', w
 }
 
 /**
- * Trang chủ Công khai (#/) theo phong cách EdTech hiện đại, chuyên nghiệp
+ * Trang chủ Công khai (#/) thiết kế theo phong cách Editorial Đỏ đô – Nâu Espresso – Kem ấm
+ * (Bố cục thanh điều hướng 2 tầng, banner trượt tràn viền, 3 dải chuyên đề xen kẽ, khối đôi Cộng đồng / Tin mới)
  */
 export function renderPublicLandingPage(stats = null, curriculum = null) {
   const s = stats || {
@@ -148,473 +173,624 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
     grade11Chapters: 13,
   };
 
-  const hk1Chapter = (curriculum?.rawChapters || []).find((c) => Number(c.id) === 6 || /CUỐI HỌC KÌ/i.test(c.name || ''));
   const hk1Count = s.hk1Exams || 23;
-
-  const hk1Chips = Array.from({ length: Math.min(12, hk1Count) }, (_, i) => {
+  const hk1Chips = Array.from({ length: Math.min(24, hk1Count) }, (_, i) => {
     const num = i + 1;
     return `
-      <button
-        onclick="window.SpaceXApp.navigate('#/register')"
-        class="px-3.5 py-2 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-xs font-bold text-slate-700 hover:text-blue-700 transition flex items-center gap-1.5 shadow-sm"
-      >
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+      <button onclick="window.SpaceXApp.navigate('#/register')" class="hl-chip">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#b22830]"></span>
         <span>Đề số ${num}</span>
       </button>
     `;
   }).join('');
 
   return `
-    <div class="min-h-screen flex flex-col bg-white text-slate-900">
-      <!-- 1. Sticky Top Header -->
-      <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <a href="#/" class="flex items-center gap-3 no-underline">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-800 text-white font-black flex items-center justify-center text-sm shadow-md shadow-blue-600/25">
-              SX
-            </div>
-            <div>
-              <div class="font-extrabold text-slate-900 text-base leading-none tracking-tight">
-                SPACE X <span class="text-blue-600">MATH</span>
-              </div>
-              <div class="text-[11px] font-medium text-slate-500 mt-1">
-                Hệ thống luyện đề Toán THPT
-              </div>
-            </div>
+    <div class="min-h-screen flex flex-col bg-[#faf6f0] text-[#2d1e17]">
+      <!-- 1. HEADER ĐỎ ĐÔ 2 TẦNG CỐ ĐỊNH -->
+      <header class="hl-header sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-stretch justify-between gap-4">
+          <!-- Logo huy hiệu bầu dục bên trái -->
+          <a href="#/" class="flex items-center py-2 sm:py-2.5 no-underline shrink-0" aria-label="Trang chủ Space X Math">
+            <span class="hidden sm:inline-flex">${renderBrandEmblemSvg(106, 'header')}</span>
+            <span class="inline-flex sm:hidden">${renderBrandEmblemSvg(76, 'header')}</span>
           </a>
 
-          <nav class="hidden lg:flex items-center gap-6 text-sm font-semibold text-slate-600">
-            <a href="#landing-tracks" onclick="document.getElementById('landing-tracks')?.scrollIntoView({behavior:'smooth'});return false;" class="hover:text-blue-700 transition">Lộ trình miễn phí</a>
-            <a href="#landing-hk1" onclick="document.getElementById('landing-hk1')?.scrollIntoView({behavior:'smooth'});return false;" class="hover:text-blue-700 transition">Bộ ${hk1Count} đề HK1</a>
-            <a href="#landing-features" onclick="document.getElementById('landing-features')?.scrollIntoView({behavior:'smooth'});return false;" class="hover:text-blue-700 transition">Ưu điểm</a>
-            <a href="#landing-community" onclick="document.getElementById('landing-community')?.scrollIntoView({behavior:'smooth'});return false;" class="hover:text-[#0068FF] transition">Cộng đồng</a>
-          </nav>
+          <!-- Cột phải Desktop: Hàng tiện ích trên + Thanh menu chữ in hoa dưới -->
+          <div class="hidden lg:flex flex-col justify-between items-end flex-1 min-w-0">
+            <!-- Hàng tiện ích trên -->
+            <div class="flex items-center gap-2.5 pt-2.5 pb-1.5">
+              <form onsubmit="window.SpaceXApp.handleLandingSearch(event)" class="relative flex items-center">
+                <input
+                  id="hl-search-input"
+                  type="text"
+                  placeholder="Từ khóa (VD: HK1, Toán 12, Toán 11)..."
+                  class="w-60 xl:w-72 h-8 pl-3 pr-8 rounded-[3px] bg-white text-[#2d1e17] placeholder:text-[#8c786c] text-xs font-medium border-0 outline-none focus:ring-2 focus:ring-[#f1bc7a]"
+                />
+                <button
+                  type="submit"
+                  aria-label="Tìm kiếm đề thi"
+                  class="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#53382c] hover:text-[#b22830] p-1"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                  </svg>
+                </button>
+              </form>
 
-          <div class="flex items-center gap-2 sm:gap-2.5">
-            <a
-              href="${ZALO_GROUP_URL}"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0068FF]/10 hover:bg-[#0068FF] text-[#0068FF] hover:text-white text-xs font-extrabold transition"
-            >
-              ${renderZaloIconSvg(16, 'badge')}
-              <span>Nhóm Zalo</span>
-            </a>
+              <a
+                href="${ZALO_GROUP_URL}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[3px] bg-white/14 hover:bg-white text-white hover:text-[#0068FF] border border-white/30 text-[11px] font-extrabold uppercase tracking-wide transition"
+                title="Tham gia nhóm Zalo Cộng đồng Space X Math"
+              >
+                ${renderZaloIconSvg(16, 'badge')}
+                <span>Zalo</span>
+              </a>
+
+              <button
+                onclick="window.SpaceXApp.navigate('#/login')"
+                class="h-8 px-3 rounded-[3px] border border-white/45 hover:bg-white/15 text-white text-[11px] font-extrabold uppercase tracking-wide transition"
+              >
+                Đăng nhập
+              </button>
+
+              <button
+                onclick="window.SpaceXApp.navigate('#/register')"
+                class="h-8 px-3.5 rounded-[3px] bg-[#f1bc7a] hover:bg-white text-[#3a1c11] text-[11px] font-black uppercase tracking-wide shadow-sm transition"
+              >
+                Đăng ký miễn phí
+              </button>
+            </div>
+
+            <!-- Thanh menu điều hướng chính (hover nền nâu espresso #53382c) -->
+            <nav class="flex items-center gap-0.5" aria-label="Điều hướng chính">
+              <a href="#band-hk1" onclick="document.getElementById('band-hk1')?.scrollIntoView({behavior:'smooth'});return false;" class="hl-nav-link">
+                ${hk1Count} Đề HK1
+              </a>
+              <a href="#band-toan12" onclick="document.getElementById('band-toan12')?.scrollIntoView({behavior:'smooth'});return false;" class="hl-nav-link">
+                Toán 12
+              </a>
+              <a href="#band-toan11" onclick="document.getElementById('band-toan11')?.scrollIntoView({behavior:'smooth'});return false;" class="hl-nav-link">
+                Toán 11
+              </a>
+              <a href="#landing-hk1" onclick="document.getElementById('landing-hk1')?.scrollIntoView({behavior:'smooth'});return false;" class="hl-nav-link">
+                Kho Đề Thi
+              </a>
+              <a href="#landing-community" onclick="document.getElementById('landing-community')?.scrollIntoView({behavior:'smooth'});return false;" class="hl-nav-link">
+                Cộng Đồng
+              </a>
+              <a href="#landing-news" onclick="document.getElementById('landing-news')?.scrollIntoView({behavior:'smooth'});return false;" class="hl-nav-link">
+                Tin Mới
+              </a>
+              <button onclick="window.SpaceXApp.navigate('#/register')" class="hl-nav-link bg-[#53382c]/70">
+                Vào Học →
+              </button>
+            </nav>
+          </div>
+
+          <!-- Nút hành động Mobile / Tablet -->
+          <div class="flex lg:hidden items-center gap-1.5 shrink-0">
             <button
               onclick="window.SpaceXApp.navigate('#/login')"
-              class="btn btn-secondary text-xs font-bold px-3.5 py-2"
+              class="px-2.5 py-1.5 rounded-[3px] border border-white/50 text-white text-[11px] font-bold whitespace-nowrap"
             >
               Đăng nhập
             </button>
             <button
               onclick="window.SpaceXApp.navigate('#/register')"
-              class="btn bg-slate-900 hover:bg-blue-800 text-white text-xs font-extrabold px-4 py-2 shadow-sm"
+              class="px-2.5 py-1.5 rounded-[3px] bg-[#f1bc7a] text-[#3a1c11] text-[11px] font-black whitespace-nowrap"
             >
-              Vào học →
+              Vào học
             </button>
+            <button
+              type="button"
+              onclick="window.SpaceXApp.toggleLandingMenu()"
+              aria-label="Mở menu điều hướng"
+              class="w-9 h-9 rounded-[3px] bg-[#8c1c23] hover:bg-[#53382c] text-white flex items-center justify-center border border-white/25"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Menu xổ xuống trên Mobile -->
+        <div id="hl-mobile-menu" class="hidden lg:hidden bg-[#53382c] border-t border-[#f1bc7a]/25">
+          <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col divide-y divide-white/10 text-xs font-extrabold uppercase tracking-wider text-white">
+            <a href="#band-hk1" onclick="window.SpaceXApp.toggleLandingMenu();document.getElementById('band-hk1')?.scrollIntoView({behavior:'smooth'});return false;" class="py-2.5 hover:text-[#f1bc7a]">Bộ ${hk1Count} Đề Cuối HK1</a>
+            <a href="#band-toan12" onclick="window.SpaceXApp.toggleLandingMenu();document.getElementById('band-toan12')?.scrollIntoView({behavior:'smooth'});return false;" class="py-2.5 hover:text-[#f1bc7a]">Chuyên đề Toán 12</a>
+            <a href="#band-toan11" onclick="window.SpaceXApp.toggleLandingMenu();document.getElementById('band-toan11')?.scrollIntoView({behavior:'smooth'});return false;" class="py-2.5 hover:text-[#f1bc7a]">Lộ trình Toán 11</a>
+            <a href="#landing-hk1" onclick="window.SpaceXApp.toggleLandingMenu();document.getElementById('landing-hk1')?.scrollIntoView({behavior:'smooth'});return false;" class="py-2.5 hover:text-[#f1bc7a]">Mở nhanh danh sách đề</a>
+            <a href="#landing-community" onclick="window.SpaceXApp.toggleLandingMenu();document.getElementById('landing-community')?.scrollIntoView({behavior:'smooth'});return false;" class="py-2.5 hover:text-[#f1bc7a]">Cộng đồng Zalo</a>
+            <a href="#landing-news" onclick="window.SpaceXApp.toggleLandingMenu();document.getElementById('landing-news')?.scrollIntoView({behavior:'smooth'});return false;" class="py-2.5 hover:text-[#f1bc7a]">Tin mới & Cập nhật</a>
+            <a href="${ZALO_GROUP_URL}" target="_blank" rel="noopener noreferrer" class="py-2.5 text-[#7cc0ff] flex items-center gap-2">
+              ${renderZaloIconSvg(16, 'badge')}
+              <span>Tham gia nhóm Zalo miễn phí →</span>
+            </a>
           </div>
         </div>
       </header>
 
-      <!-- 2. Full-Width Cobalt-Blue Hero Band (phong cách cổng EdTech hiện đại) -->
-      <section class="hero-grid-bg relative overflow-hidden py-7 sm:py-10">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            <!-- Cột trái: Danh mục nhanh -->
-            <aside class="lg:col-span-3 bg-white rounded-2xl shadow-xl shadow-blue-950/20 p-2.5 flex flex-col justify-between order-2 lg:order-1">
-              <div class="divide-y divide-slate-100">
-                <button onclick="window.SpaceXApp.navigate('#/register')" class="w-full text-left px-3.5 py-3 rounded-xl hover:bg-blue-50 transition flex items-center justify-between gap-2 group">
-                  <span class="text-[13px] font-bold text-slate-800 group-hover:text-blue-700">Bộ ${hk1Count} Đề Cuối HK1 (Toán 12)</span>
-                  <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-extrabold shrink-0">HOT</span>
-                </button>
-                <button onclick="window.SpaceXApp.navigate('#/register')" class="w-full text-left px-3.5 py-3 rounded-xl hover:bg-blue-50 transition flex items-center justify-between gap-2 group">
-                  <span class="text-[13px] font-semibold text-slate-700 group-hover:text-blue-700">Chuyên đề Toán 12 (SGK mới)</span>
-                  <span class="text-slate-400 text-xs">›</span>
-                </button>
-                <button onclick="window.SpaceXApp.navigate('#/register')" class="w-full text-left px-3.5 py-3 rounded-xl hover:bg-blue-50 transition flex items-center justify-between gap-2 group">
-                  <span class="text-[13px] font-semibold text-slate-700 group-hover:text-blue-700">Chuyên đề Toán 11 (${s.grade11Chapters} chương)</span>
-                  <span class="text-slate-400 text-xs">›</span>
-                </button>
-                <button onclick="window.SpaceXApp.navigate('#/register')" class="w-full text-left px-3.5 py-3 rounded-xl hover:bg-blue-50 transition flex items-center justify-between gap-2 group">
-                  <span class="text-[13px] font-semibold text-slate-700 group-hover:text-blue-700">Luyện 3 dạng thức Bộ GD&ĐT</span>
-                  <span class="text-slate-400 text-xs">›</span>
-                </button>
-                <button onclick="window.SpaceXApp.navigate('#/register')" class="w-full text-left px-3.5 py-3 rounded-xl hover:bg-blue-50 transition flex items-center justify-between gap-2 group">
-                  <span class="text-[13px] font-semibold text-slate-700 group-hover:text-blue-700">Bảng xếp hạng & Streak ngày</span>
-                  <span class="text-slate-400 text-xs">›</span>
-                </button>
+      <!-- 2. HERO BANNER TRƯỢT TRÀN VIỀN (3 SLIDE) -->
+      <section class="relative w-full overflow-hidden bg-[#6b1118]" aria-label="Banner nổi bật">
+        <div class="relative min-h-[450px] sm:min-h-[500px] lg:min-h-[540px]">
+          <!-- Slide 0: Chính - Đỏ đô & Vàng đồng -->
+          <div
+            data-hero-slide="0"
+            class="hl-hero-slide is-active min-h-[450px] sm:min-h-[500px] lg:min-h-[540px] flex items-center bg-cover bg-[position:78%_center] sm:bg-right"
+            style="background-image: url('/assets/hero-math.jpg');"
+          >
+            <div class="absolute inset-0 bg-gradient-to-r from-[#4d090f]/95 via-[#610d14]/90 to-[#4d090f]/86 md:from-[#5a0d13]/95 md:via-[#84161f]/62 md:to-[#5a0d13]/15"></div>
+            <div class="relative z-10 max-w-6xl mx-auto w-full px-5 sm:px-8 lg:px-10 py-12 sm:py-16">
+              <div class="max-w-xl">
+                <div class="inline-flex items-center gap-2 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.2em] text-[#f1bc7a] mb-3">
+                  <span class="w-7 h-[2px] bg-[#f1bc7a]"></span>
+                  <span>Miễn phí 100% · Toán 11 & 12 THPT</span>
+                </div>
+                <h1 class="font-display text-5xl sm:text-6xl lg:text-[74px] font-extrabold uppercase leading-[1.08] tracking-wide text-white drop-shadow-sm">
+                  Chinh phục<br />
+                  <span class="text-[#f1bc7a]">Toán THPT 8+ 9+</span>
+                </h1>
+                <p class="mt-4 text-sm sm:text-base text-[#faece0] leading-relaxed max-w-lg font-medium">
+                  Trọn bộ <strong class="text-white">${hk1Count} đề ôn thi Cuối HK1 Toán 12</strong> và <strong class="text-white">${s.publishedExams} bộ đề chuyên đề</strong> chuẩn cấu trúc 3 dạng thức Bộ GD&ĐT. Đăng ký 15 giây — không cần Email hay OTP.
+                </p>
+
+                <!-- Dải số liệu thật từ CSDL -->
+                <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-b border-[#f1bc7a]/30 py-3 max-w-lg">
+                  <div>
+                    <div class="font-display text-2xl sm:text-3xl font-extrabold text-[#f1bc7a] leading-none">${hk1Count}</div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-[#f5dfd0] mt-1">Đề Cuối HK1</div>
+                  </div>
+                  <div class="w-px h-7 bg-[#f1bc7a]/30"></div>
+                  <div>
+                    <div class="font-display text-2xl sm:text-3xl font-extrabold text-white leading-none">${s.publishedExams}</div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-[#f5dfd0] mt-1">Tổng bộ đề</div>
+                  </div>
+                  <div class="w-px h-7 bg-[#f1bc7a]/30"></div>
+                  <div>
+                    <div class="font-display text-2xl sm:text-3xl font-extrabold text-white leading-none">${s.totalQuestions}</div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-[#f5dfd0] mt-1">Câu hỏi chuẩn</div>
+                  </div>
+                  <div class="w-px h-7 bg-[#f1bc7a]/30"></div>
+                  <div>
+                    <div class="font-display text-2xl sm:text-3xl font-extrabold text-[#f1bc7a] leading-none">0đ</div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-[#f5dfd0] mt-1">Học phí web</div>
+                  </div>
+                </div>
+
+                <div class="mt-7 flex flex-wrap items-center gap-3">
+                  <button
+                    onclick="window.SpaceXApp.navigate('#/register')"
+                    class="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-[4px] bg-[#f1bc7a] hover:bg-white text-[#3a1c11] text-xs sm:text-[13px] font-black uppercase tracking-[0.09em] shadow-lg transition cursor-pointer"
+                  >
+                    Bắt đầu làm đề →
+                  </button>
+                  <a
+                    href="${ZALO_GROUP_URL}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="hl-outline-btn hl-outline-cream"
+                  >
+                    ${renderZaloIconSvg(17, 'badge')}
+                    <span>Vào nhóm Zalo</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Slide 1: Chuẩn 3 dạng thức Bộ GD&ĐT -->
+          <div
+            data-hero-slide="1"
+            class="hl-hero-slide min-h-[450px] sm:min-h-[500px] lg:min-h-[540px] flex items-center bg-cover bg-[position:78%_center] sm:bg-right"
+            style="background-image: url('/assets/band-hk1.jpg');"
+          >
+            <div class="absolute inset-0 bg-gradient-to-r from-[#1a0f0a]/96 via-[#26160f]/90 to-[#1a0f0a]/72 md:via-[#26160f]/68 md:to-[#1a0f0a]/25"></div>
+            <div class="relative z-10 max-w-6xl mx-auto w-full px-5 sm:px-8 lg:px-10 py-12 sm:py-16">
+              <div class="max-w-xl">
+                <div class="inline-flex items-center gap-2 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.2em] text-[#f1bc7a] mb-3">
+                  <span class="w-7 h-[2px] bg-[#f1bc7a]"></span>
+                  <span>Chuẩn cấu trúc đề minh họa Bộ GD&ĐT</span>
+                </div>
+                <h2 class="font-display text-5xl sm:text-6xl lg:text-[72px] font-extrabold uppercase leading-[1.08] tracking-wide text-white">
+                  3 Dạng thức<br />
+                  <span class="text-[#f1bc7a]">Chấm điểm tức thì</span>
+                </h2>
+                <p class="mt-4 text-sm sm:text-base text-[#f3e6d8] leading-relaxed max-w-lg font-medium">
+                  Đầy đủ 12 câu Trắc nghiệm 4 lựa chọn, 4 câu Đúng/Sai và 6 câu Trả lời ngắn. Tự động quy đổi điểm chuẩn thang 10 ngay sau khi nộp, tự lưu nháp chống mất bài khi làm trên máy tính hoặc điện thoại.
+                </p>
+                <div class="mt-7 flex flex-wrap items-center gap-3">
+                  <button onclick="window.SpaceXApp.navigate('#/register')" class="hl-outline-btn hl-outline-gold">
+                    Khám phá thêm →
+                  </button>
+                  <a
+                    href="#landing-hk1"
+                    onclick="document.getElementById('landing-hk1')?.scrollIntoView({behavior:'smooth'});return false;"
+                    class="hl-outline-btn hl-outline-cream"
+                  >
+                    Xem đủ ${hk1Count} đề HK1
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Slide 2: Cộng đồng Zalo -->
+          <div
+            data-hero-slide="2"
+            class="hl-hero-slide min-h-[450px] sm:min-h-[500px] lg:min-h-[540px] flex items-center bg-cover bg-center"
+            style="background-image: url('/assets/community-study.jpg');"
+          >
+            <div class="absolute inset-0 bg-gradient-to-r from-[#24130d]/96 via-[#3f1c16]/88 to-[#24130d]/72 md:to-[#24130d]/45"></div>
+            <div class="relative z-10 max-w-6xl mx-auto w-full px-5 sm:px-8 lg:px-10 py-12 sm:py-16">
+              <div class="max-w-xl">
+                <div class="inline-flex items-center gap-2 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.2em] text-[#f1bc7a] mb-3">
+                  <span class="w-7 h-[2px] bg-[#f1bc7a]"></span>
+                  <span>${ZALO_GROUP_NAME}</span>
+                </div>
+                <h2 class="font-display text-5xl sm:text-6xl lg:text-[72px] font-extrabold uppercase leading-[1.08] tracking-wide text-white">
+                  Học cùng nhau<br />
+                  <span class="text-[#f1bc7a]">Hỏi bài & Nhận đề</span>
+                </h2>
+                <p class="mt-4 text-sm sm:text-base text-[#f5e9dc] leading-relaxed max-w-lg font-medium">
+                  Tham gia nhóm Zalo miễn phí để nhận file PDF đề ôn mới hàng tuần, gửi ảnh câu hỏi khó sau khi làm bài để được hướng dẫn chi tiết và cập nhật lịch ôn thi định kỳ.
+                </p>
+                <div class="mt-7 flex flex-wrap items-center gap-3">
+                  <a
+                    href="${ZALO_GROUP_URL}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[4px] bg-[#0068FF] hover:bg-[#0052CC] text-white text-xs sm:text-[13px] font-black uppercase tracking-[0.07em] shadow-lg transition"
+                  >
+                    ${renderZaloIconSvg(19, 'white')}
+                    <span>Tham gia nhóm Zalo ngay →</span>
+                  </a>
+                  <button onclick="window.SpaceXApp.navigate('#/register')" class="hl-outline-btn hl-outline-cream">
+                    Tạo tài khoản web
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Nút chuyển trái / phải -->
+          <button
+            type="button"
+            onclick="window.SpaceXApp.stepHeroSlide(-1)"
+            aria-label="Banner trước"
+            class="hidden md:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/25 hover:bg-[#b22830] text-white items-center justify-center border border-white/25 transition"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            onclick="window.SpaceXApp.stepHeroSlide(1)"
+            aria-label="Banner tiếp theo"
+            class="hidden md:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/25 hover:bg-[#b22830] text-white items-center justify-center border border-white/25 transition"
+          >
+            ›
+          </button>
+
+          <!-- Chấm tròn chuyển slide dưới cùng -->
+          <div class="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5" role="tablist" aria-label="Chọn slide banner">
+            <button type="button" data-hero-dot="0" onclick="window.SpaceXApp.setHeroSlide(0)" aria-label="Slide 1" class="w-3 h-3 rounded-full border-2 border-white bg-[#f1bc7a] transition cursor-pointer"></button>
+            <button type="button" data-hero-dot="1" onclick="window.SpaceXApp.setHeroSlide(1)" aria-label="Slide 2" class="w-3 h-3 rounded-full border-2 border-white/80 bg-transparent hover:bg-white/40 transition cursor-pointer"></button>
+            <button type="button" data-hero-dot="2" onclick="window.SpaceXApp.setHeroSlide(2)" aria-label="Slide 3" class="w-3 h-3 rounded-full border-2 border-white/80 bg-transparent hover:bg-white/40 transition cursor-pointer"></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. DẢI CHUYÊN ĐỀ 1: 23 ĐỀ CUỐI HK1 (Nền nâu Espresso đậm - Chữ bên trái) -->
+      <section
+        id="band-hk1"
+        class="relative w-full min-h-[410px] sm:min-h-[460px] lg:min-h-[500px] flex items-center overflow-hidden bg-[#24160f] bg-cover bg-[position:80%_center] sm:bg-right"
+        style="background-image: url('/assets/band-hk1.jpg');"
+      >
+        <div class="absolute inset-0 bg-gradient-to-r from-[#170c08]/96 via-[#1d110b]/93 to-[#170c08]/88 md:from-[#1d110b]/96 md:via-[#24160f]/68 md:to-transparent"></div>
+        <div class="relative z-10 max-w-6xl mx-auto w-full px-5 sm:px-8 lg:px-10 py-14 sm:py-16">
+          <div class="max-w-lg">
+            <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#e7c59a]/80 mb-2">
+              Toán 12 · Luyện đề trực tuyến
+            </div>
+            <h2 class="font-display text-5xl sm:text-6xl font-extrabold uppercase text-[#f1bc7a] tracking-wide leading-[1.06]">
+              ${hk1Count} Đề Cuối HK1
+            </h2>
+            <p class="mt-4 text-sm sm:text-[15px] text-[#f4eadf] leading-relaxed font-medium">
+              Bộ đề Ôn tập Cuối Học Kì I gồm trọn bộ ${hk1Count} đề thi sát đề trường/sở, kèm đồ thị hàm số, hình vẽ và bảng biến thiên sắc nét. Bấm giờ thi thật hoặc làm tự do không giới hạn, đối chiếu đáp án chi tiết ngay lập tức.
+            </p>
+            <div class="mt-3 text-xs font-bold uppercase tracking-wider text-[#f1bc7a]/90">
+              12 Trắc nghiệm &nbsp;•&nbsp; 4 Đúng/Sai &nbsp;•&nbsp; 6 Trả lời ngắn
+            </div>
+            <div class="mt-7 flex flex-wrap items-center gap-3">
+              <button onclick="window.SpaceXApp.navigate('#/register')" class="hl-outline-btn hl-outline-gold">
+                Khám phá thêm
+              </button>
+              <a
+                href="#landing-hk1"
+                onclick="document.getElementById('landing-hk1')?.scrollIntoView({behavior:'smooth'});return false;"
+                class="text-xs font-bold uppercase tracking-wider text-[#f4eadf] hover:text-[#f1bc7a] underline underline-offset-4 px-2 py-2 transition"
+              >
+                Chọn nhanh đề →
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. DẢI CHUYÊN ĐỀ 2: TOÁN 12 SGK MỚI (Nền kem xanh dịu - Ảnh trái, Chữ bên phải) -->
+      <section
+        id="band-toan12"
+        class="relative w-full min-h-[410px] sm:min-h-[460px] lg:min-h-[500px] flex items-center overflow-hidden bg-[#ebf0e9] bg-cover bg-[position:20%_center] sm:bg-left"
+        style="background-image: url('/assets/band-toan12.jpg');"
+      >
+        <div class="absolute inset-0 bg-gradient-to-l from-[#ebf0e9]/98 via-[#ebf0e9]/95 to-[#ebf0e9]/90 md:from-[#ebf0e9]/97 md:via-[#ebf0e9]/68 md:to-transparent"></div>
+        <div class="relative z-10 max-w-6xl mx-auto w-full px-5 sm:px-8 lg:px-10 py-14 sm:py-16 flex justify-end">
+          <div class="max-w-lg md:text-right">
+            <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#0d623c]/80 mb-2">
+              Trọng tâm 8+ 9+ · Theo từng tiết học
+            </div>
+            <h2 class="font-display text-5xl sm:text-6xl font-extrabold uppercase text-[#0d623c] tracking-wide leading-[1.02]">
+              Toán 12 SGK Mới
+            </h2>
+            <p class="mt-4 text-sm sm:text-[15px] text-[#28362e] leading-relaxed font-medium">
+              Phân chia bài bản theo ${s.grade12Chapters} chương trọng tâm: Ứng dụng đạo hàm khảo sát hàm số, Vectơ trong không gian, Hệ tọa độ Oxyz, Nguyên hàm – Tích phân và Thống kê. Luyện chắc bản chất trước khi bước vào giai đoạn tổng ôn.
+            </p>
+            <div class="mt-3 text-xs font-bold uppercase tracking-wider text-[#0d623c]">
+              ${s.grade12Chapters} Chương học &nbsp;•&nbsp; Công thức LaTeX chuẩn &nbsp;•&nbsp; Miễn phí
+            </div>
+            <div class="mt-7 flex flex-wrap items-center md:justify-end gap-3">
+              <button onclick="window.SpaceXApp.navigate('#/register')" class="hl-outline-btn hl-outline-green">
+                Khám phá thêm
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. DẢI CHUYÊN ĐỀ 3: LỘ TRÌNH TOÁN 11 (Nền nâu đất ấm - Chữ bên trái) -->
+      <section
+        id="band-toan11"
+        class="relative w-full min-h-[410px] sm:min-h-[460px] lg:min-h-[500px] flex items-center overflow-hidden bg-[#7a3c2c] bg-cover bg-[position:80%_center] sm:bg-right"
+        style="background-image: url('/assets/band-toan11.jpg');"
+      >
+        <div class="absolute inset-0 bg-gradient-to-r from-[#542418]/96 via-[#662e20]/92 to-[#542418]/86 md:from-[#5e2a1d]/95 md:via-[#7a3c2c]/62 md:to-transparent"></div>
+        <div class="relative z-10 max-w-6xl mx-auto w-full px-5 sm:px-8 lg:px-10 py-14 sm:py-16">
+          <div class="max-w-lg">
+            <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#fce0be]/85 mb-2">
+              Nền tảng xuất phát sớm · Chuẩn SGK
+            </div>
+            <h2 class="font-display text-5xl sm:text-6xl font-extrabold uppercase text-[#fff3e2] tracking-wide leading-[1.02]">
+              Lộ trình Toán 11
+            </h2>
+            <p class="mt-4 text-sm sm:text-[15px] text-[#fdecd8] leading-relaxed font-medium">
+              Khung chương trình đầy đủ ${s.grade11Chapters} chương học bài bản từ Hàm số lượng giác, Dãy số – Cấp số, Giới hạn, Quan hệ song song & vuông góc trong không gian đến Hàm số Mũ – Lôgarit và Đạo hàm.
+            </p>
+            <div class="mt-3 text-xs font-bold uppercase tracking-wider text-[#fce0be]">
+              ${s.grade11Chapters} Chương nền tảng &nbsp;•&nbsp; Cập nhật liên tục &nbsp;•&nbsp; Miễn phí
+            </div>
+            <div class="mt-7 flex flex-wrap items-center gap-3">
+              <button onclick="window.SpaceXApp.navigate('#/register')" class="hl-outline-btn hl-outline-espresso">
+                Khám phá thêm
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. DẢI MỞ NHANH BỘ 23 ĐỀ CUỐI HK1 -->
+      <section id="landing-hk1" class="bg-[#faf6f0] border-b border-[#e5d9c8] py-10 sm:py-12">
+        <div class="max-w-6xl mx-auto px-5 sm:px-8">
+          <div class="flex flex-wrap items-end justify-between gap-4 mb-5">
+            <div>
+              <div class="w-12 h-1 bg-[#b22830] mb-2.5"></div>
+              <h2 class="font-display text-3xl sm:text-4xl font-extrabold uppercase text-[#53382c] tracking-wide leading-none">
+                Mở nhanh bộ ${hk1Count} Đề thi Cuối HK1
+              </h2>
+              <p class="text-xs sm:text-sm text-[#6c584c] mt-1.5">
+                Chọn bất kỳ đề nào để đăng ký tài khoản miễn phí trong 15 giây và bắt đầu làm bài ngay
+              </p>
+            </div>
+            <button onclick="window.SpaceXApp.navigate('#/register')" class="btn btn-primary text-xs uppercase tracking-wider px-5 py-2.5">
+              Vào kho đề ngay →
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${hk1Chips}
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. KHỐI ĐÔI 50/50 CUỐI TRANG: CỘNG ĐỒNG ZALO (TRÁI) & TIN MỚI NHẤT (PHẢI) -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 w-full">
+        <!-- Nửa trái: Cộng đồng Zalo (phong cách khung "Quán mới" tối ấm) -->
+        <div
+          id="landing-community"
+          class="relative min-h-[420px] sm:min-h-[470px] flex flex-col justify-between p-7 sm:p-10 lg:p-12 bg-[#23140e] bg-cover bg-center text-white overflow-hidden"
+          style="background-image: url('/assets/community-study.jpg');"
+        >
+          <div class="absolute inset-0 bg-gradient-to-t from-[#190e09]/95 via-[#2a1710]/68 to-[#190e09]/58"></div>
+
+          <div class="relative z-10 flex items-center justify-between gap-4">
+            <h2 class="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-wide text-white">
+              Cộng đồng Zalo
+            </h2>
+            <a
+              href="${ZALO_GROUP_URL}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 hover:bg-[#0068FF] border border-white/30 text-[11px] font-bold text-white transition"
+            >
+              ${renderZaloIconSvg(16, 'badge')}
+              <span>Mở nhóm</span>
+            </a>
+          </div>
+
+          <div class="relative z-10 mt-16 max-w-lg">
+            <div data-comm-slide="0">
+              <h3 class="text-lg sm:text-xl font-extrabold uppercase tracking-wide text-[#f1bc7a]">
+                Tặng file PDF đề ôn mới hàng tuần
+              </h3>
+              <p class="mt-2 text-xs sm:text-sm text-[#f3e8dc] leading-relaxed">
+                Cập nhật sớm bộ đề kiểm tra trường/sở Toán 11 & 12, thông báo ngay khi có đề mới đăng trên web Space X Math.
+              </p>
+            </div>
+            <div data-comm-slide="1" class="hidden">
+              <h3 class="text-lg sm:text-xl font-extrabold uppercase tracking-wide text-[#f1bc7a]">
+                Hỏi bài khó & giải đáp sau bài thi
+              </h3>
+              <p class="mt-2 text-xs sm:text-sm text-[#f3e8dc] leading-relaxed">
+                Chụp màn hình câu làm sai gửi trực tiếp vào nhóm để anh/thầy và các bạn cùng hướng dẫn chi tiết cách giải.
+              </p>
+            </div>
+            <div data-comm-slide="2" class="hidden">
+              <h3 class="text-lg sm:text-xl font-extrabold uppercase tracking-wide text-[#f1bc7a]">
+                Đồng hành mục tiêu 8+ / 9+ Toán THPT
+              </h3>
+              <p class="mt-2 text-xs sm:text-sm text-[#f3e8dc] leading-relaxed">
+                Chia sẻ mẹo giải nhanh 3 dạng thức Bộ GD&ĐT, lịch ôn thi định kỳ và hỗ trợ cấp lại mật khẩu tài khoản nhanh chóng.
+              </p>
+            </div>
+
+            <div class="mt-5 flex flex-wrap items-center gap-4">
+              <a
+                href="${ZALO_GROUP_URL}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-[4px] bg-[#0068FF] hover:bg-[#0052CC] text-white text-xs font-extrabold uppercase tracking-wider shadow-md transition"
+              >
+                ${renderZaloIconSvg(18, 'white')}
+                <span>Tham gia nhóm Zalo ngay ›</span>
+              </a>
+            </div>
+
+            <!-- Chấm chuyển nội dung nổi bật -->
+            <div class="mt-5 flex items-center gap-2">
+              <button type="button" data-comm-dot="0" onclick="window.SpaceXApp.setCommunityHighlight(0)" aria-label="Điểm nổi bật 1" class="w-2.5 h-2.5 rounded-full bg-[#f1bc7a] cursor-pointer"></button>
+              <button type="button" data-comm-dot="1" onclick="window.SpaceXApp.setCommunityHighlight(1)" aria-label="Điểm nổi bật 2" class="w-2.5 h-2.5 rounded-full bg-white/40 hover:bg-white/70 cursor-pointer"></button>
+              <button type="button" data-comm-dot="2" onclick="window.SpaceXApp.setCommunityHighlight(2)" aria-label="Điểm nổi bật 3" class="w-2.5 h-2.5 rounded-full bg-white/40 hover:bg-white/70 cursor-pointer"></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Nửa phải: Tin mới nhất & Điểm nổi bật (phong cách khung kem nhạt) -->
+        <div id="landing-news" class="hl-news-panel flex flex-col justify-between p-7 sm:p-10 lg:p-12">
+          <div>
+            <div class="flex items-baseline justify-between gap-4 pb-4 border-b border-[#dcd0bf]">
+              <h2 class="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-wide text-[#53382c]">
+                Tin mới nhất
+              </h2>
+              <button
+                onclick="window.SpaceXApp.navigate('#/register')"
+                class="text-xs font-bold text-[#53382c] hover:text-[#b22830] underline underline-offset-4 cursor-pointer transition"
+              >
+                Xem toàn bộ ›
+              </button>
+            </div>
+
+            <div class="mt-5 space-y-4">
+              <button
+                onclick="window.SpaceXApp.navigate('#/register')"
+                class="hl-news-row w-full text-left flex items-center gap-4 group cursor-pointer"
+              >
+                <div class="w-28 h-[72px] rounded-[3px] overflow-hidden shrink-0 bg-[#24160f] border border-[#dcd0bf]">
+                  <img src="/assets/band-hk1.jpg" alt="Bộ đề Cuối HK1 Toán 12" class="hl-news-thumb w-full h-full object-cover object-right transition duration-300" loading="lazy" />
+                </div>
+                <div class="min-w-0">
+                  <div class="hl-news-title text-xs sm:text-[13px] font-extrabold uppercase text-[#2d1e17] leading-snug transition">
+                    Trọn bộ ${hk1Count} đề ôn thi Cuối HK1 Toán 12 đã sẵn sàng trên hệ thống
+                  </div>
+                  <div class="text-[11px] text-[#7a6456] font-medium mt-1">
+                    📅 Miễn phí · ${s.totalQuestions} câu hỏi chuẩn 3 dạng thức Bộ GD&ĐT
+                  </div>
+                </div>
+              </button>
+
+              <button
+                onclick="window.SpaceXApp.navigate('#/register')"
+                class="hl-news-row w-full text-left flex items-center gap-4 group cursor-pointer"
+              >
+                <div class="w-28 h-[72px] rounded-[3px] overflow-hidden shrink-0 bg-[#8c1c23] border border-[#dcd0bf]">
+                  <img src="/assets/hero-math.jpg" alt="Chấm điểm tự động thang 10" class="hl-news-thumb w-full h-full object-cover object-right transition duration-300" loading="lazy" />
+                </div>
+                <div class="min-w-0">
+                  <div class="hl-news-title text-xs sm:text-[13px] font-extrabold uppercase text-[#2d1e17] leading-snug transition">
+                    Chấm điểm tự động thang 10 & tự lưu nháp chống mất bài làm
+                  </div>
+                  <div class="text-[11px] text-[#7a6456] font-medium mt-1">
+                    ⚡ Quy đổi tỉ lệ điểm chuẩn Trắc nghiệm, Đúng/Sai & Trả lời ngắn
+                  </div>
+                </div>
+              </button>
+
+              <button
+                onclick="window.SpaceXApp.navigate('#/register')"
+                class="hl-news-row w-full text-left flex items-center gap-4 group cursor-pointer"
+              >
+                <div class="w-28 h-[72px] rounded-[3px] overflow-hidden shrink-0 bg-[#ebf0e9] border border-[#dcd0bf]">
+                  <img src="/assets/band-toan12.jpg" alt="Lộ trình Toán 11 và Toán 12" class="hl-news-thumb w-full h-full object-cover object-left transition duration-300" loading="lazy" />
+                </div>
+                <div class="min-w-0">
+                  <div class="hl-news-title text-xs sm:text-[13px] font-extrabold uppercase text-[#2d1e17] leading-snug transition">
+                    Theo dõi chuỗi Streak ngày, bảng xếp hạng & lịch sử điểm chi tiết
+                  </div>
+                  <div class="text-[11px] text-[#7a6456] font-medium mt-1">
+                    🏆 Đầy đủ ${s.grade12Chapters} chương Toán 12 & ${s.grade11Chapters} chương Toán 11 SGK mới
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Thanh kêu gọi tham gia Zalo kiểu thanh đăng ký nhận bản tin -->
+          <div class="mt-7 pt-5 border-t border-[#dcd0bf]">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#53382c] mb-2">
+              Nhận file PDF đề mới & giải đáp bài tập qua Zalo
+            </div>
+            <div class="flex flex-col sm:flex-row items-stretch rounded-[3px] overflow-hidden border border-[#d1c1ad] shadow-sm">
+              <div class="flex-1 bg-white px-3.5 py-2.5 text-xs text-[#5d493e] font-medium flex items-center gap-2">
+                ${renderZaloIconSvg(18, 'badge')}
+                <span class="truncate">${ZALO_GROUP_NAME}</span>
               </div>
               <a
                 href="${ZALO_GROUP_URL}"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="mt-2 px-3.5 py-2.5 rounded-xl bg-[#0068FF]/10 hover:bg-[#0068FF] text-[#0068FF] hover:text-white transition flex items-center justify-between gap-2 group"
+                class="px-5 py-2.5 bg-[#b22830] hover:bg-[#53382c] text-white text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-1.5 transition shrink-0"
               >
-                <span class="flex items-center gap-2 text-xs font-extrabold">
-                  ${renderZaloIconSvg(20, 'badge')}
-                  <span>Nhóm Zalo hỏi bài 24/7</span>
-                </span>
-                <span class="text-xs font-bold">→</span>
+                <span>Vào ngay</span>
+                <span>→</span>
               </a>
-            </aside>
-
-            <!-- Cột phải: Banner chính nổi bật -->
-            <div class="lg:col-span-9 rounded-2xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 p-6 sm:p-9 text-white shadow-xl shadow-blue-950/25 relative overflow-hidden flex flex-col justify-between order-1 lg:order-2 border border-white/15">
-              <!-- Họa tiết đồ thị toán học trang trí nền -->
-              <svg class="absolute -right-8 -bottom-10 w-80 h-80 opacity-15 pointer-events-none select-none" viewBox="0 0 320 320" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <line x1="20" y1="260" x2="300" y2="260" stroke="white" stroke-width="2"/>
-                <line x1="60" y1="20" x2="60" y2="300" stroke="white" stroke-width="2"/>
-                <path d="M 35 280 C 95 60, 175 290, 290 50" stroke="white" stroke-width="5" stroke-linecap="round"/>
-                <polygon points="180,110 265,165 225,245 140,210" stroke="white" stroke-width="2.5" stroke-dasharray="6 5" fill="rgba(255,255,255,0.08)"/>
-                <circle cx="118" cy="145" r="7" fill="#FDE047"/>
-                <circle cx="204" cy="204" r="7" fill="#FDE047"/>
-              </svg>
-
-              <div class="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                <div class="md:col-span-8 space-y-4">
-                  <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-300 text-slate-950 text-xs font-black tracking-wide shadow-sm">
-                    <span>✨ MIỄN PHÍ 100%</span>
-                    <span>•</span>
-                    <span>TOÁN 11 & 12 THPT</span>
-                  </div>
-
-                  <div class="inline-block bg-white text-blue-950 px-5 py-3 rounded-2xl shadow-lg">
-                    <h1 class="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
-                      CÔNG PHÁ <span class="text-red-600">TOÁN THPT</span> 8+ 9+
-                    </h1>
-                  </div>
-
-                  <ul class="space-y-2 text-sm sm:text-[15px] font-medium text-blue-50 pt-1">
-                    <li class="flex items-start gap-2.5">
-                      <span class="w-5 h-5 rounded-full bg-emerald-400/25 text-emerald-200 flex items-center justify-center text-xs font-bold mt-0.5 shrink-0">✓</span>
-                      <span>Trọn bộ <strong>${hk1Count} đề ôn tập Cuối HK1 Toán 12</strong> & kho chuyên đề SGK mới</span>
-                    </li>
-                    <li class="flex items-start gap-2.5">
-                      <span class="w-5 h-5 rounded-full bg-emerald-400/25 text-emerald-200 flex items-center justify-center text-xs font-bold mt-0.5 shrink-0">✓</span>
-                      <span>Đầy đủ 3 dạng thức chuẩn Bộ GD&ĐT: Trắc nghiệm, Đúng/Sai, Trả lời ngắn</span>
-                    </li>
-                    <li class="flex items-start gap-2.5">
-                      <span class="w-5 h-5 rounded-full bg-emerald-400/25 text-emerald-200 flex items-center justify-center text-xs font-bold mt-0.5 shrink-0">✓</span>
-                      <span>Chấm điểm tự động thang 10 ngay lập tức, tự lưu nháp chống mất bài</span>
-                    </li>
-                    <li class="flex items-start gap-2.5">
-                      <span class="w-5 h-5 rounded-full bg-amber-300/30 text-amber-200 flex items-center justify-center text-xs font-bold mt-0.5 shrink-0">✓</span>
-                      <span>Tham gia <strong>nhóm Zalo cộng đồng</strong> giải đáp câu khó & nhận đề PDF mới</span>
-                    </li>
-                  </ul>
-
-                  <div class="flex flex-wrap items-center gap-3 pt-2">
-                    <button
-                      onclick="window.SpaceXApp.navigate('#/register')"
-                      class="btn bg-white hover:bg-amber-300 text-blue-900 font-black px-5 py-3 text-sm rounded-xl shadow-lg shadow-blue-950/20"
-                    >
-                      🚀 Bắt đầu làm đề miễn phí →
-                    </button>
-                    <a
-                      href="${ZALO_GROUP_URL}"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="btn bg-[#0068FF] hover:bg-[#0052CC] text-white border border-white/35 font-extrabold px-4 py-3 text-sm rounded-xl shadow-md"
-                    >
-                      ${renderZaloIconSvg(20, 'white')}
-                      <span>Vào nhóm Zalo hỏi bài</span>
-                    </a>
-                  </div>
-                </div>
-
-                <!-- Thẻ mô phỏng phiếu điểm bên phải banner -->
-                <div class="hidden md:block md:col-span-4">
-                  <div class="rounded-2xl bg-white/12 backdrop-blur-md border border-white/25 p-4 space-y-3 shadow-2xl">
-                    <div class="flex items-center justify-between">
-                      <span class="text-[11px] font-bold text-blue-100 uppercase tracking-wider">Kho học liệu thật</span>
-                      <span class="px-2 py-0.5 rounded-full bg-emerald-400 text-emerald-950 text-[10px] font-black">Đang mở</span>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2.5">
-                      <div class="rounded-xl bg-white/95 text-slate-900 p-3 text-center">
-                        <div class="text-2xl font-black text-blue-700">${hk1Count}</div>
-                        <div class="text-[10px] font-bold text-slate-500 uppercase mt-0.5">Đề Cuối HK1</div>
-                      </div>
-                      <div class="rounded-xl bg-white/95 text-slate-900 p-3 text-center">
-                        <div class="text-2xl font-black text-indigo-700">${s.publishedExams}</div>
-                        <div class="text-[10px] font-bold text-slate-500 uppercase mt-0.5">Tổng bộ đề</div>
-                      </div>
-                      <div class="rounded-xl bg-white/95 text-slate-900 p-3 text-center">
-                        <div class="text-2xl font-black text-emerald-600">${s.totalQuestions}</div>
-                        <div class="text-[10px] font-bold text-slate-500 uppercase mt-0.5">Câu hỏi chuẩn</div>
-                      </div>
-                      <div class="rounded-xl bg-white/95 text-slate-900 p-3 text-center">
-                        <div class="text-2xl font-black text-amber-600">0đ</div>
-                        <div class="text-[10px] font-bold text-slate-500 uppercase mt-0.5">Học phí web</div>
-                      </div>
-                    </div>
-                    <div class="text-[11px] text-center text-blue-100 font-medium pt-0.5">
-                      ✓ Đăng ký 15 giây — không cần Email/OTP
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 3. KẾT NỐI CỘNG ĐỒNG (lấy cảm hứng mục Kết nối Mạng xã hội của các cổng luyện thi) -->
-      <section id="landing-community" class="py-12 sm:py-14 bg-white border-b border-slate-100">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
-          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 uppercase tracking-wide">
-            Kết nối cộng đồng học tập
-          </h2>
-          <p class="text-sm text-slate-500 mt-1.5">
-            Học Toán THPT, nhận file PDF đề mới và hỏi bài khó miễn phí cùng ${ZALO_GROUP_NAME}
-          </p>
-          <div class="w-16 h-1 bg-emerald-500 rounded-full mx-auto mt-3.5"></div>
-
-          <div class="mt-8 inline-flex flex-col sm:flex-row items-center gap-5 p-5 sm:px-8 sm:py-6 rounded-3xl bg-gradient-to-br from-blue-50/90 via-white to-sky-50 border-2 border-[#0068FF]/20 shadow-lg shadow-blue-600/5 text-left max-w-2xl w-full">
-            <a
-              href="${ZALO_GROUP_URL}"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="shrink-0 w-20 h-20 rounded-full bg-[#0068FF] flex items-center justify-center shadow-lg shadow-blue-600/30 ring-4 ring-blue-100 hover:scale-105 transition"
-              aria-label="Mở nhóm Zalo Space X Math"
-            >
-              ${renderZaloIconSvg(52, 'white')}
-            </a>
-            <div class="flex-1 text-center sm:text-left">
-              <div class="text-lg font-extrabold text-slate-900">${ZALO_GROUP_NAME}</div>
-              <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
-                Gửi ảnh câu hỏi khó khi làm đề để được giải chi tiết, nhận thông báo ngay khi có đề ôn tập mới và trao đổi kinh nghiệm đạt 8+ / 9+ Toán.
-              </p>
-              <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-3">
-                <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">📄 Tặng PDF đề mới</span>
-                <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">💡 Giải đáp bài khó</span>
-                <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">🎯 Lịch ôn thi định kỳ</span>
-              </div>
-            </div>
-            <a
-              href="${ZALO_GROUP_URL}"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn bg-[#0068FF] hover:bg-[#0052CC] text-white font-extrabold px-5 py-3 rounded-xl text-xs sm:text-sm shadow-md shrink-0 w-full sm:w-auto"
-            >
-              Tham gia ngay →
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. LỘ TRÌNH & BỘ ĐỀ NỔI BẬT (lưới 3 cột chuẩn EdTech) -->
-      <section id="landing-tracks" class="py-12 sm:py-16 bg-slate-50/70">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6">
-          <div class="text-center max-w-2xl mx-auto">
-            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 uppercase tracking-wide">
-              Lộ trình & Bộ đề nổi bật dành cho học sinh
-            </h2>
-            <p class="text-sm text-slate-500 mt-1.5">
-              Biên soạn bám sát chương trình SGK mới & cấu trúc đề minh họa Bộ GD&ĐT
-            </p>
-            <div class="w-16 h-1 bg-blue-600 rounded-full mx-auto mt-3.5"></div>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-10">
-            <!-- Card 1: 23 Đề HK1 -->
-            <div class="course-card bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
-              <div class="h-44 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-900 p-5 relative overflow-hidden flex flex-col justify-between text-white">
-                <div class="flex items-center justify-between">
-                  <span class="px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black uppercase">Hot nhất</span>
-                  <span class="text-xs font-bold text-blue-100">Toán 12</span>
-                </div>
-                <div>
-                  <div class="text-3xl font-black tracking-tight">${hk1Count} ĐỀ CUỐI HK1</div>
-                  <div class="text-xs text-blue-100 mt-1 font-medium">12 TN • 4 Đúng/Sai • 6 Trả lời ngắn</div>
-                </div>
-                <svg class="absolute -right-6 -bottom-6 w-32 h-32 opacity-15" viewBox="0 0 120 120" fill="none" aria-hidden="true">
-                  <circle cx="60" cy="60" r="46" stroke="white" stroke-width="6"/>
-                  <path d="M36 62 L52 78 L86 42" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-              </div>
-              <div class="p-5 flex-1 flex flex-col justify-between">
-                <div>
-                  <div class="text-[11px] font-bold text-blue-600 uppercase">Luyện đề trực tuyến</div>
-                  <h3 class="text-base font-extrabold text-slate-900 mt-1">
-                    ${hk1Chapter?.name || 'Ôn tập Cuối Học Kì I'} – Toán 12
-                  </h3>
-                  <p class="text-xs text-slate-600 mt-2 leading-relaxed">
-                    Trọn bộ ${hk1Count} đề thi thử sát đề trường/sở kèm hình vẽ, đồ thị và bảng biến thiên sắc nét. Bấm giờ thi thật hoặc làm tự do không giới hạn.
-                  </p>
-                </div>
-                <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
-                  <div>
-                    <div class="text-[11px] text-slate-400">📚 ${hk1Count} đề • Chấm điểm ngay</div>
-                    <div class="text-base font-black text-red-600 mt-0.5">MIỄN PHÍ</div>
-                  </div>
-                  <button onclick="window.SpaceXApp.navigate('#/register')" class="text-xs font-extrabold text-emerald-700 hover:text-emerald-800 hover:underline">
-                    Làm bài ngay →
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Card 2: Chuyên đề Toán 12 -->
-            <div class="course-card bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
-              <div class="h-44 bg-gradient-to-br from-cyan-600 via-sky-700 to-blue-900 p-5 relative overflow-hidden flex flex-col justify-between text-white">
-                <div class="flex items-center justify-between">
-                  <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-black uppercase">Trọng tâm 8+ 9+</span>
-                  <span class="text-xs font-bold text-sky-100">Toán 12</span>
-                </div>
-                <div>
-                  <div class="text-2xl font-black tracking-tight">CHUYÊN ĐỀ TOÁN 12</div>
-                  <div class="text-xs text-sky-100 mt-1 font-medium">Đạo hàm • Oxyz • Nguyên hàm • Tích phân</div>
-                </div>
-                <svg class="absolute -right-4 -bottom-6 w-36 h-36 opacity-20" viewBox="0 0 140 120" fill="none" aria-hidden="true">
-                  <path d="M10 100 C 40 10, 85 115, 130 20" stroke="white" stroke-width="6" stroke-linecap="round"/>
-                </svg>
-              </div>
-              <div class="p-5 flex-1 flex flex-col justify-between">
-                <div>
-                  <div class="text-[11px] font-bold text-sky-700 uppercase">Lộ trình theo từng tiết</div>
-                  <h3 class="text-base font-extrabold text-slate-900 mt-1">
-                    Chinh phục Bản chất & Vận dụng Toán 12
-                  </h3>
-                  <p class="text-xs text-slate-600 mt-2 leading-relaxed">
-                    Phân chia bài bản theo ${s.grade12Chapters} chương trọng tâm: Ứng dụng đạo hàm, Vectơ trong không gian, Hệ tọa độ Oxyz, Nguyên hàm – Tích phân và Thống kê.
-                  </p>
-                </div>
-                <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
-                  <div>
-                    <div class="text-[11px] text-slate-400">📚 ${s.grade12Chapters} chương • Đáp án chi tiết</div>
-                    <div class="text-base font-black text-red-600 mt-0.5">MIỄN PHÍ</div>
-                  </div>
-                  <button onclick="window.SpaceXApp.navigate('#/register')" class="text-xs font-extrabold text-emerald-700 hover:text-emerald-800 hover:underline">
-                    Vào học ngay →
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Card 3: Toán 11 -->
-            <div class="course-card bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
-              <div class="h-44 bg-gradient-to-br from-indigo-600 via-violet-700 to-slate-900 p-5 relative overflow-hidden flex flex-col justify-between text-white">
-                <div class="flex items-center justify-between">
-                  <span class="px-2.5 py-0.5 rounded-full bg-emerald-300 text-emerald-950 text-[10px] font-black uppercase">SGK mới</span>
-                  <span class="text-xs font-bold text-indigo-100">Toán 11</span>
-                </div>
-                <div>
-                  <div class="text-2xl font-black tracking-tight">LỘ TRÌNH TOÁN 11</div>
-                  <div class="text-xs text-indigo-100 mt-1 font-medium">Lượng giác • Hình không gian • Đạo hàm</div>
-                </div>
-                <svg class="absolute -right-4 -bottom-4 w-32 h-32 opacity-20" viewBox="0 0 120 120" fill="none" aria-hidden="true">
-                  <polygon points="60,12 108,92 18,92" stroke="white" stroke-width="5" fill="none"/>
-                  <line x1="60" y1="12" x2="52" y2="92" stroke="white" stroke-width="3" stroke-dasharray="5 4"/>
-                </svg>
-              </div>
-              <div class="p-5 flex-1 flex flex-col justify-between">
-                <div>
-                  <div class="text-[11px] font-bold text-indigo-700 uppercase">Nền tảng xuất phát sớm</div>
-                  <h3 class="text-base font-extrabold text-slate-900 mt-1">
-                    Hệ thống ${s.grade11Chapters} Chương Toán 11 Chuẩn SGK
-                  </h3>
-                  <p class="text-xs text-slate-600 mt-2 leading-relaxed">
-                    Khung chương trình đầy đủ ${s.grade11Chapters} chương học bài bản từ Lượng giác, Dãy số, Giới hạn, Quan hệ song song – vuông góc đến Mũ & Lôgarit.
-                  </p>
-                </div>
-                <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
-                  <div>
-                    <div class="text-[11px] text-slate-400">📚 ${s.grade11Chapters} chương • Cập nhật liên tục</div>
-                    <div class="text-base font-black text-red-600 mt-0.5">MIỄN PHÍ</div>
-                  </div>
-                  <button onclick="window.SpaceXApp.navigate('#/register')" class="text-xs font-extrabold text-emerald-700 hover:text-emerald-800 hover:underline">
-                    Khám phá ngay →
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Dải xem nhanh bộ 23 đề HK1 -->
-          <div id="landing-hk1" class="mt-8 p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <div>
-                <h3 class="text-base font-extrabold text-slate-900">
-                  ⚡ Mở nhanh bộ ${hk1Count} Đề thi Cuối Học Kì 1 (Toán 12)
-                </h3>
-                <p class="text-xs text-slate-500 mt-0.5">
-                  Chọn bất kỳ đề nào để đăng ký miễn phí và bắt đầu làm bài ngay
-                </p>
-              </div>
-              <button onclick="window.SpaceXApp.navigate('#/register')" class="btn btn-primary text-xs font-bold">
-                Xem đủ ${hk1Count} đề →
-              </button>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              ${hk1Chips}
-              ${
-                hk1Count > 12
-                  ? `<button onclick="window.SpaceXApp.navigate('#/register')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-sm">
-                       +${hk1Count - 12} đề khác (đến Đề ${hk1Count}) →
-                     </button>`
-                  : ''
-              }
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. Ưu điểm nổi bật -->
-      <section id="landing-features" class="py-12 sm:py-16 bg-white">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6">
-          <div class="text-center max-w-2xl mx-auto">
-            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 uppercase tracking-wide">
-              Vì sao học sinh chọn Space X Math?
-            </h2>
-            <div class="w-16 h-1 bg-emerald-500 rounded-full mx-auto mt-3"></div>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-9">
-            <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80">
-              <div class="w-11 h-11 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-xl mb-4">⚡</div>
-              <h3 class="text-base font-extrabold text-slate-900">Chấm điểm tự động thang 10</h3>
-              <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
-                Tự động quy đổi đúng tỉ lệ điểm Bộ GD&ĐT cho cả 3 dạng thức: Trắc nghiệm 4 lựa chọn, Đúng/Sai 4 ý và Trả lời ngắn (hỗ trợ cả dấu chấm, dấu phẩy).
-              </p>
-            </div>
-            <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80">
-              <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl mb-4">📐</div>
-              <h3 class="text-base font-extrabold text-slate-900">Công thức & Hình vẽ sắc nét</h3>
-              <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
-                Hiển thị công thức LaTeX chuẩn KaTeX, đồ thị hàm số & bảng biến thiên rõ ràng trên cả máy tính lẫn điện thoại. Tự lưu nháp khi đang làm bài.
-              </p>
-            </div>
-            <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80">
-              <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl mb-4">🔥</div>
-              <h3 class="text-base font-extrabold text-slate-900">Theo dõi tiến độ & Hỏi bài Zalo</h3>
-              <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
-                Ghi nhận chuỗi ngày học liên tiếp (Streak), biểu đồ hoạt động, bảng xếp hạng và kết nối trực tiếp nhóm Zalo để hỏi đáp bất kỳ câu nào làm sai.
-              </p>
-            </div>
-          </div>
-
-          <div class="mt-10">
-            ${renderZaloBannerCard({ context: 'dashboard' })}
-          </div>
-        </div>
-      </section>
-
-      <!-- 6. Footer -->
-      <footer class="bg-slate-900 text-slate-300 py-8 mt-auto">
+      <!-- 8. FOOTER NÂU ESPRESSO (#53382C) -->
+      <footer class="bg-[#53382c] text-[#f0e2d4] py-6 mt-auto border-t border-[#3b251c]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 text-xs">
-          <div class="flex items-center gap-3">
-            <div class="w-8 h-8 rounded-lg bg-blue-600 text-white font-black flex items-center justify-center text-xs">SX</div>
-            <div>
-              <div class="font-extrabold text-white">Space X Math</div>
-              <div class="text-slate-400">Nền tảng luyện đề & học tập Toán THPT miễn phí</div>
-            </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <a
+              href="${ZALO_GROUP_URL}"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Mở nhóm Zalo Space X Math"
+              class="w-7 h-7 rounded-[3px] bg-white hover:bg-[#f1bc7a] flex items-center justify-center transition"
+            >
+              ${renderZaloIconSvg(18, 'badge')}
+            </a>
+            <span class="text-[#e6d5c3]">
+              © 2026 <strong class="text-white">Space X Math</strong>. Nền tảng luyện đề Toán THPT miễn phí.
+            </span>
           </div>
-          <div class="flex flex-wrap items-center gap-4 font-semibold">
-            <button onclick="window.SpaceXApp.navigate('#/login')" class="hover:text-white transition">Đăng nhập</button>
-            <button onclick="window.SpaceXApp.navigate('#/register')" class="hover:text-white transition">Đăng ký học sinh</button>
-            <button onclick="window.SpaceXApp.navigate('#/forgot-password')" class="hover:text-white transition">Quên mật khẩu</button>
-            <a href="${ZALO_GROUP_URL}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-sky-300 hover:text-white transition">
-              ${renderZaloIconSvg(16, 'badge')}
+
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 font-semibold text-[#f3e5d7]">
+            <button onclick="window.SpaceXApp.navigate('#/login')" class="hover:text-[#f1bc7a] transition cursor-pointer">Đăng nhập</button>
+            <button onclick="window.SpaceXApp.navigate('#/register')" class="hover:text-[#f1bc7a] transition cursor-pointer">Đăng ký học sinh</button>
+            <button onclick="window.SpaceXApp.navigate('#/forgot-password')" class="hover:text-[#f1bc7a] transition cursor-pointer">Quên mật khẩu</button>
+            <a href="${ZALO_GROUP_URL}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-[#f1bc7a] hover:text-white transition">
+              <span>✉</span>
               <span>Nhóm Zalo Cộng đồng</span>
             </a>
           </div>

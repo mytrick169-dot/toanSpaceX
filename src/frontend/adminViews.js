@@ -28,16 +28,16 @@ export function renderAdminDashboardView(data) {
       </div>
 
       <!-- Khung chia sẻ Đường link Công khai cho Học sinh -->
-      <div class="card p-4 border-2 border-blue-200 bg-gradient-to-r from-blue-50/70 to-indigo-50/50 flex flex-wrap items-center justify-between gap-4">
+      <div class="card p-4 border-2 border-[#e0cbb2] bg-gradient-to-r from-[#fffdf9] to-[#f7efe4] flex flex-wrap items-center justify-between gap-4">
         <div class="space-y-1">
-          <div class="text-sm font-bold text-blue-950 flex items-center gap-2">
+          <div class="text-sm font-bold text-[#53382c] flex items-center gap-2">
             <span>🌐 Đường link Công khai dành cho Học sinh</span>
             <span class="badge badge-success">Đang mở đăng ký tự do</span>
           </div>
-          <p class="text-xs text-slate-600">
+          <p class="text-xs text-[#614d42]">
             Gửi đường link này cho học sinh qua Zalo / Messenger / Lớp học: bất kỳ học sinh nào có link đều có thể tự tạo tài khoản và vào làm bài ngay.
           </p>
-          <div class="text-xs font-mono font-bold text-blue-700 bg-white/90 px-3 py-1.5 rounded-lg border border-blue-200 inline-block mt-1">
+          <div class="text-xs font-mono font-bold text-[#8f1d24] bg-white px-3 py-1.5 rounded-lg border border-[#e0cbb2] inline-block mt-1">
             ${window.location.origin}/
           </div>
         </div>

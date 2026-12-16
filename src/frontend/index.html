@@ -11,28 +11,65 @@
   <meta property="og:locale" content="vi_VN" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <!-- Tải Tailwind CDN & KaTeX khi có Internet, đồng thời tích hợp sẵn bộ CSS độc lập bên dưới để hoạt động 100% cả khi Offline -->
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Fallback CSS đặt TRƯỚC Tailwind CDN (không dùng !important) để không bao giờ ghi đè sm:/md:/lg: của Tailwind -->
+  <style>
+    .max-w-7xl { max-width: 1280px; }
+    .max-w-md { max-width: 448px; }
+    .max-w-2xl { max-width: 672px; }
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .px-4 { padding-left: 16px; padding-right: 16px; }
+    .py-6 { padding-top: 24px; padding-bottom: 24px; }
+    .p-4 { padding: 16px; }
+    .p-5 { padding: 20px; }
+    .p-6 { padding: 24px; }
+    .mb-4 { margin-bottom: 16px; }
+    .mb-6 { margin-bottom: 24px; }
+    .mt-4 { margin-top: 16px; }
+    .mt-6 { margin-top: 24px; }
+    .space-y-4 > * + * { margin-top: 16px; }
+    .space-y-6 > * + * { margin-top: 24px; }
+    .flex { display: flex; }
+    .flex-wrap { flex-wrap: wrap; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-2 { gap: 8px; }
+    .gap-3 { gap: 12px; }
+    .gap-4 { gap: 16px; }
+    .gap-6 { gap: 24px; }
+    .grid { display: grid; }
+    .hidden { display: none; }
+    .w-full { width: 100%; }
+  </style>
+  <!-- Tải Tailwind CDN & KaTeX khi có Internet -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     :root {
-      --bg-main: #f8fafc;
+      --bg-main: #faf6f0;
       --bg-card: #ffffff;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
+      --primary: #b22830;
+      --primary-hover: #8f1d24;
+      --espresso: #53382c;
+      --espresso-dark: #261710;
+      --gold: #f1bc7a;
+      --cream: #f5ece0;
       --success: #16a34a;
       --danger: #dc2626;
       --warning: #d97706;
-      --text-main: #0f172a;
-      --text-muted: #64748b;
-      --border-color: #e2e8f0;
+      --text-main: #2d1e17;
+      --text-muted: #6c584c;
+      --border-color: #e6dccf;
     }
 
     * {
       box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
     }
 
     body {
@@ -41,30 +78,156 @@
       background-color: var(--bg-main);
       color: var(--text-main);
       line-height: 1.5;
+      overflow-x: hidden;
     }
 
-    .hero-grid-bg {
-      background-color: #1e40af;
+    .font-display {
+      font-family: "Barlow Condensed", "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    /* Phong cách Header & Banner Editorial (Đỏ đô - Nâu Espresso - Kem ấm) */
+    .hl-header {
+      background-color: #b22830;
+      border-top: 8px solid #8c1c23;
+      border-bottom: 1px solid rgba(241, 188, 122, 0.22);
+      box-shadow: 0 3px 14px rgba(42, 26, 19, 0.18);
+    }
+
+    .hl-nav-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 10px 15px;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+    .hl-nav-link:hover,
+    .hl-nav-link.is-active {
+      background-color: #53382c;
+      color: #f6d3a5;
+    }
+
+    .hl-outline-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 28px;
+      border-radius: 4px;
+      border: 1.5px solid currentColor;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      text-decoration: none;
+      cursor: pointer;
+      background: transparent;
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+    .hl-outline-btn:hover {
+      transform: translateY(-1px);
+    }
+    .hl-outline-gold {
+      color: #f1bc7a;
+      border-color: #f1bc7a;
+    }
+    .hl-outline-gold:hover {
+      background-color: #b22830;
+      border-color: #b22830;
+      color: #ffffff;
+    }
+    .hl-outline-cream {
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.85);
+    }
+    .hl-outline-cream:hover {
+      background-color: #ffffff;
+      border-color: #ffffff;
+      color: #53382c;
+    }
+    .hl-outline-green {
+      color: #0d623c;
+      border-color: #0d623c;
+    }
+    .hl-outline-green:hover {
+      background-color: #b22830;
+      border-color: #b22830;
+      color: #ffffff;
+    }
+    .hl-outline-espresso {
+      color: #fff3e2;
+      border-color: #fff3e2;
+    }
+    .hl-outline-espresso:hover {
+      background-color: #53382c;
+      border-color: #53382c;
+      color: #f1bc7a;
+    }
+
+    .hl-hero-slide {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.65s ease;
+    }
+    .hl-hero-slide.is-active {
+      opacity: 1;
+      pointer-events: auto;
+      position: relative;
+    }
+
+    .hl-band-bg {
+      background-size: cover;
+      background-repeat: no-repeat;
+      transition: transform 0.6s ease;
+    }
+
+    .hl-news-panel {
+      background-color: #f3ede4;
       background-image:
-        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.28), transparent 45%),
-        radial-gradient(circle at 85% 80%, rgba(99, 102, 241, 0.35), transparent 50%),
-        linear-gradient(135deg, #1d4ed8 0%, #1e40af 52%, #172554 100%);
+        radial-gradient(circle at 92% 88%, rgba(178, 40, 48, 0.06), transparent 42%),
+        radial-gradient(circle at 8% 12%, rgba(83, 56, 44, 0.05), transparent 38%);
     }
 
-    .course-card {
-      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    .hl-chip {
+      padding: 8px 14px;
+      border-radius: 4px;
+      background-color: #ffffff;
+      border: 1px solid #d9cbb8;
+      color: #3d281e;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
-    .course-card:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 14px 28px -10px rgba(15, 23, 42, 0.14);
-      border-color: #93c5fd;
+    .hl-chip:hover {
+      background-color: #b22830;
+      border-color: #b22830;
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .hl-news-row:hover .hl-news-title {
+      color: #b22830;
+    }
+    .hl-news-row:hover .hl-news-thumb {
+      transform: scale(1.05);
     }
 
     .zalo-pulse-ring {
       position: absolute;
       inset: -4px;
       border-radius: 9999px;
-      border: 2px solid rgba(255, 255, 255, 0.7);
+      border: 2px solid rgba(255, 255, 255, 0.72);
       animation: zaloPulse 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
       pointer-events: none;
     }
@@ -74,12 +237,12 @@
       100% { transform: scale(1.32); opacity: 0; }
     }
 
-    /* Hệ thống Component chuẩn EdTech */
+    /* Hệ thống Component chuẩn EdTech (đồng bộ bảng màu ấm, giữ nền trắng sạch cho đề Toán) */
     .card {
       background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 16px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      border: 1px solid #e6dccf;
+      border-radius: 14px;
+      box-shadow: 0 2px 6px rgba(83, 56, 44, 0.05);
     }
 
     .btn {
@@ -88,7 +251,7 @@
       justify-content: center;
       gap: 6px;
       padding: 8px 14px;
-      border-radius: 10px;
+      border-radius: 8px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -98,37 +261,37 @@
     }
 
     .btn-primary {
-      background-color: #2563eb;
+      background-color: #b22830;
       color: #ffffff;
     }
     .btn-primary:hover {
-      background-color: #1d4ed8;
+      background-color: #8f1d24;
     }
 
     .btn-secondary {
-      background-color: #f8fafc;
-      color: #334155;
-      border-color: #cbd5e1;
+      background-color: #faf6f0;
+      color: #3d281e;
+      border-color: #d6c8b6;
     }
     .btn-secondary:hover {
-      background-color: #f1f5f9;
-      border-color: #94a3b8;
+      background-color: #efe6d8;
+      border-color: #b9a48c;
     }
 
     .input {
       width: 100%;
       padding: 9px 12px;
-      border-radius: 10px;
-      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      border: 1px solid #d6c8b6;
       background: #ffffff;
-      color: #0f172a;
+      color: #2d1e17;
       font-size: 14px;
       outline: none;
-      transition: border-color 0.15s;
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
     .input:focus {
-      border-color: #2563eb;
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+      border-color: #b22830;
+      box-shadow: 0 0 0 3px rgba(178, 40, 48, 0.14);
     }
 
     .badge {
@@ -330,34 +493,6 @@
     .gh-level-4 {
       background-color: #216e39;
     }
-
-    /* Fallback Utility Classes khi chạy trong môi trường không tải CDN */
-    .max-w-7xl { max-width: 1280px; }
-    .max-w-md { max-width: 448px; }
-    .max-w-2xl { max-width: 672px; }
-    .mx-auto { margin-left: auto; margin-right: auto; }
-    .px-4 { padding-left: 16px; padding-right: 16px; }
-    .py-6 { padding-top: 24px; padding-bottom: 24px; }
-    .p-4 { padding: 16px; }
-    .p-5 { padding: 20px; }
-    .p-6 { padding: 24px; }
-    .mb-4 { margin-bottom: 16px; }
-    .mb-6 { margin-bottom: 24px; }
-    .mt-4 { margin-top: 16px; }
-    .mt-6 { margin-top: 24px; }
-    .space-y-4 > * + * { margin-top: 16px; }
-    .space-y-6 > * + * { margin-top: 24px; }
-    .flex { display: flex; }
-    .flex-wrap { flex-wrap: wrap; }
-    .items-center { align-items: center; }
-    .justify-between { justify-content: space-between; }
-    .gap-2 { gap: 8px; }
-    .gap-3 { gap: 12px; }
-    .gap-4 { gap: 16px; }
-    .gap-6 { gap: 24px; }
-    .grid { display: grid; }
-    .hidden { display: none !important; }
-    .w-full { width: 100%; }
   </style>
 </head>
 <body>
