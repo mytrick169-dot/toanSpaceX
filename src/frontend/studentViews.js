@@ -1,5 +1,6 @@
 import { renderMathText } from './mathRenderer.js';
 import { renderZaloBannerCard } from './community.js';
+import { renderCurriculumMenuView } from './curriculumMenu.js';
 
 /**
  * Component hiển thị GitHub-style Learning Activity Contribution Graph
@@ -385,149 +386,15 @@ export function renderStudentSubjectsView(curriculum) {
 
 /**
  * 3. TRANG DANH SÁCH CHƯƠNG & BÀI HỌC (#/student/chapters)
+ * Hiển thị theo giao diện "Thực đơn" phong cách order.highlandscoffee.com.vn
  */
-export function renderStudentChaptersView(curriculum, selectedSubjectId = null) {
-  const subjects = curriculum?.subjects || [];
-  // Xác định chính xác môn học được chọn: ưu tiên query param -> bộ nhớ ứng dụng -> môn đầu tiên
-  const effectiveSubjId = Number(selectedSubjectId) || Number(window.SpaceXApp?.currentSubjectId) || (subjects[0]?.id || 1);
-  const activeSubject = subjects.find((s) => Number(s.id) === effectiveSubjId) || subjects[0];
-  // TUYỆT ĐỐI CHỈ hiển thị duy nhất môn học được chọn, không bao giờ lẫn môn khác!
-  const filteredSubjects = activeSubject ? [activeSubject] : [];
-
-  const groupLessonsBySection = (lessons = []) => {
-    const groups = [];
-    const map = new Map();
-    for (const les of lessons) {
-      const gName = les.description || 'DANH SÁCH BÀI HỌC';
-      if (!map.has(gName)) {
-        const gObj = { groupName: gName, items: [] };
-        map.set(gName, gObj);
-        groups.push(gObj);
-      }
-      map.get(gName).items.push(les);
-    }
-    return groups;
-  };
-
-  const titleText = `Lộ trình Chương & Bài học ${activeSubject?.name || 'Toán học'}`;
-  const subtitleText = `${activeSubject?.name || 'Môn học'} (Khối lớp ${activeSubject?.grade || 12} • ${activeSubject?.chapters?.length || 0} Chương / Chuyên đề lớn)`;
-
-  return `
-    <div class="space-y-6">
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div class="text-xs text-[#b22830] font-bold mb-1">
-            ${activeSubject?.name} THPT → ${activeSubject?.chapters?.length || 0} Chương & Chuyên đề lớn → Chọn Tiết học → Làm bài
-          </div>
-          <h1 class="text-2xl font-bold text-slate-900">${titleText}</h1>
-          <p class="text-sm text-slate-500 mt-1">
-            ${subtitleText}. Chọn đúng tiết học hoặc đề ôn tập bên dưới để làm bài tập về nhà (BTVN) và đề kiểm tra.
-          </p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button onclick="window.SpaceXApp.navigate('#/student/subjects')" class="btn btn-secondary">
-            ← Đổi Môn học & Khối lớp
-          </button>
-          <button onclick="window.SpaceXApp.navigate('#/student/exams')" class="btn btn-primary">
-            Xem toàn bộ Đề thi
-          </button>
-        </div>
-      </div>
-
-      <!-- Thanh chọn nhanh Môn học / Khối lớp (Tách biệt rõ ràng từng lớp, không gộp chung) -->
-      <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
-        ${subjects
-          .map((s) => {
-            const isCurrent = Number(s.id) === Number(activeSubject?.id);
-            return `
-            <button
-              onclick="window.SpaceXApp.selectSubjectAndNavigate(${s.id})"
-              class="px-5 py-2.5 text-sm font-bold rounded-xl transition flex items-center gap-2 ${
-                isCurrent
-                  ? 'bg-[#b22830] text-white shadow-md'
-                  : 'bg-white border border-[#dfd2c0] text-[#4d372c] hover:bg-[#f5ece0]'
-              }"
-            >
-              <span>${s.grade === 11 ? '📗' : '📘'}</span>
-              <span>${s.name} (${s.chapters?.length || 0} chương)</span>
-            </button>
-          `;
-          })
-          .join('')}
-      </div>
-
-      ${filteredSubjects
-        .map(
-          (subj) => `
-        <div class="space-y-6">
-          ${subj.chapters
-            .map((ch) => {
-              const groups = groupLessonsBySection(ch.lessons);
-              return `
-              <div class="card overflow-hidden border-2 border-slate-300 shadow-sm">
-                <!-- Banner Đỏ: Tên Chương / Chuyên đề lớn -->
-                <div class="bg-red-600 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 class="text-sm sm:text-base font-extrabold uppercase tracking-wide text-yellow-200">
-                      ${ch.name}
-                    </h3>
-                    <p class="text-xs text-red-100 mt-0.5">${ch.description || ''}</p>
-                  </div>
-                  <button onclick="window.SpaceXApp.navigate('#/student/exams?chapterId=${ch.id}')" class="px-3 py-1.5 rounded-lg bg-white text-red-700 font-bold text-xs hover:bg-yellow-50 transition">
-                    Tất cả đề chương này →
-                  </button>
-                </div>
-
-                <!-- Các Nhóm [BÀI 1], [BÀI 2]... màu vàng & Danh sách Tiết học bên dưới -->
-                <div class="divide-y divide-slate-200">
-                  ${groups
-                    .map(
-                      (grp) => `
-                    <div>
-                      <div class="bg-yellow-300 text-red-700 font-extrabold text-xs sm:text-sm uppercase px-4 py-2 text-center border-b border-slate-300">
-                        ${grp.groupName}
-                      </div>
-                      <div class="divide-y divide-slate-200 bg-white">
-                        ${grp.items
-                          .map(
-                            (les) => `
-                          <div class="px-4 py-2.5 hover:bg-blue-50/50 transition flex flex-wrap items-center justify-between gap-3">
-                            <div class="text-xs sm:text-sm font-medium text-slate-900">
-                              ${les.name}
-                            </div>
-                            <div class="flex items-center gap-3">
-                              ${
-                                (les.totalSets || 0) > 0
-                                  ? `<span class="badge badge-success">✓ Đã có ${les.totalSets} bộ đề</span>
-                                     <button onclick="window.SpaceXApp.navigate('#/student/exams?chapterId=${ch.id}&lessonId=${les.id}')" class="btn btn-primary text-xs py-1 px-3">
-                                       ✍️ Vào làm BTVN / Đề thi →
-                                     </button>`
-                                  : `<span class="text-xs text-slate-400">Chưa cập nhật đề</span>
-                                     <button onclick="window.SpaceXApp.navigate('#/student/exams?chapterId=${ch.id}&lessonId=${les.id}')" class="text-xs font-semibold text-blue-600 hover:underline">
-                                       Xem mục này
-                                     </button>`
-                              }
-                            </div>
-                          </div>
-                        `
-                          )
-                          .join('')}
-                      </div>
-                    </div>
-                  `
-                    )
-                    .join('')}
-                </div>
-              </div>
-            `;
-            })
-            .join('')}
-        </div>
-      `
-        )
-        .join('')}
-    </div>
-  `;
+export function renderStudentChaptersView(curriculum, selectedSubjectId = null, uiState = {}) {
+  return renderCurriculumMenuView({
+    mode: 'student',
+    curriculum,
+    selectedSubjectId,
+    uiState,
+  });
 }
 
 /**
