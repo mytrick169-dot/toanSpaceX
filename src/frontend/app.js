@@ -10,12 +10,6 @@ import {
   renderPublicLandingPage,
 } from './community.js';
 import {
-  renderCurriculumMenuView,
-  renderStudyTrayModalHtml,
-  loadStudyTray,
-  saveStudyTray,
-} from './curriculumMenu.js';
-import {
   renderStudentDashboardView,
   renderStudentSubjectsView,
   renderStudentChaptersView,
@@ -49,15 +43,6 @@ const AppState = {
   heroSlideIndex: 0,
   heroSlideInterval: null,
   communityHighlightIndex: 0,
-  menuUiState: {
-    chapterId: 'ALL',
-    search: '',
-    onlyReady: false,
-    layout: 'cards',
-    activeGroups: {},
-    expandedChapters: {},
-  },
-  menuSearchTimer: null,
   selectedPdfBase64: null,
   selectedPdfName: '',
   currentAdminExamDetail: null,
@@ -629,137 +614,6 @@ async function renderHomePage() {
 }
 
 /**
- * Vẽ lại phần nội dung Thực đơn Chương & Bài học khi lọc/tìm kiếm/chọn chương (không cần gọi lại API)
- */
-function rerenderActiveCurriculumMenu(mode = 'student', { keepSearchFocus = false } = {}) {
-  let selStart = null;
-  let selEnd = null;
-  if (keepSearchFocus && document.activeElement?.id === 'hl-menu-search') {
-    selStart = document.activeElement.selectionStart;
-    selEnd = document.activeElement.selectionEnd;
-  }
-
-  const html = renderCurriculumMenuView({
-    mode,
-    curriculum: AppState.curriculum,
-    selectedSubjectId: AppState.currentSubjectId || 1,
-    uiState: AppState.menuUiState,
-  });
-
-  if (mode === 'guest') {
-    const guestEl = document.getElementById('guest-menu-container');
-    if (guestEl) guestEl.innerHTML = html;
-  } else {
-    const mainEl = document.getElementById('main-view-container');
-    if (mainEl) {
-      if (mode === 'admin') {
-        mainEl.innerHTML = `<div id="admin-backup-guard-banner"></div>${html}`;
-        window.SpaceXApp?.refreshAdminBackupBanner?.();
-      } else {
-        mainEl.innerHTML = html;
-      }
-    }
-  }
-
-  if (keepSearchFocus) {
-    const inp = document.getElementById('hl-menu-search');
-    if (inp) {
-      inp.focus();
-      if (selStart !== null && selEnd !== null) {
-        try {
-          inp.setSelectionRange(selStart, selEnd);
-        } catch {}
-      }
-    }
-  }
-}
-
-/**
- * Trang Thực đơn Chương & Bài học công khai (#/menu) cho khách xem trước trước khi đăng ký
- */
-async function renderGuestMenuPage(queryString = '') {
-  const appRoot = document.getElementById('app-root');
-  const params = new URLSearchParams(queryString || '');
-  const qSubj = Number(params.get('subjectId') || 0);
-  const qChap = params.get('chapterId') || '';
-
-  if (qSubj && qSubj !== Number(AppState.currentSubjectId)) {
-    AppState.currentSubjectId = qSubj;
-    AppState.menuUiState = {
-      ...AppState.menuUiState,
-      chapterId: qChap || 'ALL',
-      onlyReady: false,
-      search: '',
-      activeGroups: {},
-    };
-  } else {
-    if (!AppState.currentSubjectId) AppState.currentSubjectId = qSubj || 1;
-    AppState.menuUiState.chapterId = qChap || 'ALL';
-    if (qChap && qChap !== 'READY') AppState.menuUiState.onlyReady = false;
-  }
-
-  appRoot.innerHTML = `
-    <div class="min-h-screen flex flex-col bg-[#faf6f0] text-[#2d1e17]">
-      <header class="hl-header sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
-            <a href="#/" class="inline-flex items-center no-underline" aria-label="Trang chủ Space X Math">
-              ${renderBrandEmblemSvg(76, 'header')}
-            </a>
-            <div class="hidden sm:block">
-              <div class="font-display font-extrabold text-white text-lg uppercase tracking-wider leading-none">
-                Thực đơn Space X Math
-              </div>
-              <div class="text-[11px] text-[#f6dfd0] mt-0.5">Khám phá toàn bộ chương & bài học Toán 11, 12</div>
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button onclick="window.SpaceXApp.navigate('#/')" class="btn bg-white/15 hover:bg-white/25 text-white border border-white/30 text-[11px] sm:text-xs px-2.5 sm:px-3.5 whitespace-nowrap">
-              ← <span class="hidden sm:inline">Trang chủ</span>
-            </button>
-            <a href="${ZALO_GROUP_URL}" target="_blank" rel="noopener noreferrer" class="hidden md:inline-flex btn bg-white hover:bg-[#f1bc7a] text-[#0068FF] hover:text-[#2d1e17] text-xs font-extrabold whitespace-nowrap">
-              ${renderZaloIconSvg(16, 'badge')}
-              <span>Nhóm Zalo</span>
-            </a>
-            <button onclick="window.SpaceXApp.navigate('#/login')" class="btn bg-[#53382c] hover:bg-[#3b251c] text-[#f6d9b3] text-[11px] sm:text-xs px-2.5 sm:px-3.5 whitespace-nowrap">
-              Đăng nhập
-            </button>
-            <button onclick="window.SpaceXApp.navigate('#/register')" class="btn bg-[#f1bc7a] hover:bg-white text-[#3a1c11] text-[11px] sm:text-xs font-black px-2.5 sm:px-3.5 whitespace-nowrap">
-              Đăng ký<span class="hidden sm:inline"> miễn phí</span>
-            </button>
-          </div>
-        </div>
-      </header>
-      <main id="guest-menu-container" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
-        <div class="card p-10 text-center text-sm text-[#6c584c]">Đang tải thực đơn chương & bài học...</div>
-      </main>
-      <footer class="bg-[#53382c] border-t border-[#3b251c] py-4 mt-8 text-[#efe1d3]">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between text-xs gap-2">
-          <div><strong class="text-white">Space X Math</strong> — Nền tảng luyện đề Toán THPT miễn phí</div>
-          <a href="${ZALO_GROUP_URL}" target="_blank" rel="noopener noreferrer" class="font-bold text-[#f1bc7a] hover:text-white">
-            Nhóm Zalo hỏi bài & nhận đề →
-          </a>
-        </div>
-      </footer>
-      ${renderFloatingZaloButton()}
-    </div>
-  `;
-
-  try {
-    if (!AppState.curriculum) {
-      const res = await fetch('/api/curriculum');
-      if (res.ok) AppState.curriculum = await res.json();
-    }
-    if ((window.location.hash || '').startsWith('#/menu')) {
-      rerenderActiveCurriculumMenu('guest');
-    }
-  } catch {
-    const el = document.getElementById('guest-menu-container');
-    if (el) el.innerHTML = `<div class="card p-8 text-center text-sm text-red-700">Không thể tải dữ liệu chương trình học. Vui lòng thử lại.</div>`;
-  }
-}
-
-/**
  * Khung giao diện chính (Header + Thanh điều hướng cho Admin hoặc Học sinh + Main Content)
  */
 function renderAppShell(contentHtml, activeRoute = '') {
@@ -903,8 +757,6 @@ async function handleRouteChange() {
       renderForgotPasswordPage();
     } else if (rawHash === '#/login') {
       renderAuthPage('login');
-    } else if (rawHash.startsWith('#/menu')) {
-      renderGuestMenuPage(rawHash.split('?')[1] || '');
     } else {
       renderHomePage();
     }
@@ -912,11 +764,6 @@ async function handleRouteChange() {
   }
 
   const isAdmin = AppState.user.role === 'ADMIN';
-  if (rawHash.startsWith('#/menu')) {
-    const qs = rawHash.split('?')[1];
-    navigate(`${isAdmin ? '#/admin/curriculum' : '#/student/chapters'}${qs ? `?${qs}` : ''}`);
-    return;
-  }
   if (
     !rawHash ||
     rawHash === '#/' ||
@@ -957,22 +804,10 @@ async function handleRouteChange() {
 
     if (routePath === '#/student/chapters') {
       AppState.curriculum = await apiFetch('/api/curriculum');
-      const subjId = Number(queryParams.get('subjectId') || AppState.currentSubjectId || 1);
-      const qChap = queryParams.get('chapterId') || '';
-      if (subjId !== Number(AppState.currentSubjectId)) {
-        AppState.menuUiState = {
-          ...AppState.menuUiState,
-          chapterId: qChap || 'ALL',
-          onlyReady: false,
-          search: '',
-          activeGroups: {},
-        };
-      } else if (qChap) {
-        AppState.menuUiState.chapterId = qChap;
-      }
-      AppState.currentSubjectId = subjId;
+      const subjId = queryParams.get('subjectId') || AppState.currentSubjectId || 1;
+      AppState.currentSubjectId = Number(subjId);
       renderAppShell(
-        renderStudentChaptersView(AppState.curriculum, AppState.currentSubjectId, AppState.menuUiState),
+        renderStudentChaptersView(AppState.curriculum, AppState.currentSubjectId),
         routePath
       );
       return;
@@ -1051,24 +886,9 @@ async function handleRouteChange() {
 
     if (routePath === '#/admin/curriculum') {
       AppState.curriculum = await apiFetch('/api/curriculum');
-      const subjId = Number(queryParams.get('subjectId') || AppState.currentSubjectId || 1);
-      const qChap = queryParams.get('chapterId') || '';
-      if (subjId !== Number(AppState.currentSubjectId)) {
-        AppState.menuUiState = {
-          ...AppState.menuUiState,
-          chapterId: qChap || 'ALL',
-          onlyReady: false,
-          search: '',
-          activeGroups: {},
-        };
-      } else if (qChap) {
-        AppState.menuUiState.chapterId = qChap;
-      }
-      AppState.currentSubjectId = subjId;
-      renderAppShell(
-        renderAdminCurriculumView(AppState.curriculum, AppState.currentSubjectId, AppState.menuUiState),
-        routePath
-      );
+      const subjId = queryParams.get('subjectId') || AppState.currentSubjectId || 1;
+      AppState.currentSubjectId = Number(subjId);
+      renderAppShell(renderAdminCurriculumView(AppState.curriculum, AppState.currentSubjectId), routePath);
       return;
     }
 
@@ -2480,128 +2300,12 @@ window.SpaceXApp = {
 
   selectSubjectAndNavigate(subjectId) {
     AppState.currentSubjectId = Number(subjectId);
-    AppState.menuUiState = {
-      ...AppState.menuUiState,
-      chapterId: 'ALL',
-      onlyReady: false,
-      search: '',
-      activeGroups: {},
-    };
     navigate(`#/student/chapters?subjectId=${subjectId}`);
   },
 
   selectSubjectAndNavigateAdmin(subjectId) {
     AppState.currentSubjectId = Number(subjectId);
-    AppState.menuUiState = {
-      ...AppState.menuUiState,
-      chapterId: 'ALL',
-      onlyReady: false,
-      search: '',
-      activeGroups: {},
-    };
     navigate(`#/admin/curriculum?subjectId=${subjectId}`);
-  },
-
-  selectSubjectGuestMenu(subjectId) {
-    AppState.currentSubjectId = Number(subjectId);
-    AppState.menuUiState = {
-      ...AppState.menuUiState,
-      chapterId: 'ALL',
-      onlyReady: false,
-      search: '',
-      activeGroups: {},
-    };
-    navigate(`#/menu?subjectId=${subjectId}`);
-  },
-
-  setMenuChapter(chapterId, mode = 'student') {
-    const val = String(chapterId || 'ALL');
-    AppState.menuUiState.chapterId = val;
-    AppState.menuUiState.onlyReady = val === 'READY';
-    rerenderActiveCurriculumMenu(mode);
-  },
-
-  toggleMenuOnlyReady(mode = 'student') {
-    const next = !AppState.menuUiState.onlyReady;
-    AppState.menuUiState.onlyReady = next;
-    if (!next && AppState.menuUiState.chapterId === 'READY') {
-      AppState.menuUiState.chapterId = 'ALL';
-    }
-    rerenderActiveCurriculumMenu(mode);
-  },
-
-  setMenuChapterGroup(chapterId, groupName, mode = 'student') {
-    AppState.menuUiState.activeGroups = {
-      ...(AppState.menuUiState.activeGroups || {}),
-      [chapterId]: groupName,
-    };
-    rerenderActiveCurriculumMenu(mode);
-  },
-
-  expandMenuChapter(chapterId, mode = 'student') {
-    AppState.menuUiState.expandedChapters = {
-      ...(AppState.menuUiState.expandedChapters || {}),
-      [chapterId]: true,
-    };
-    rerenderActiveCurriculumMenu(mode);
-  },
-
-  setMenuLayout(layout) {
-    AppState.menuUiState.layout = layout === 'list' ? 'list' : 'cards';
-    rerenderActiveCurriculumMenu('admin');
-  },
-
-  onMenuSearchInput(value, mode = 'student', evt = null) {
-    AppState.menuUiState.search = value || '';
-    if (evt && evt.isComposing) return;
-    if (AppState.menuSearchTimer) clearTimeout(AppState.menuSearchTimer);
-    AppState.menuSearchTimer = setTimeout(() => {
-      rerenderActiveCurriculumMenu(mode, { keepSearchFocus: true });
-    }, 180);
-  },
-
-  resetMenuFilters(mode = 'student') {
-    AppState.menuUiState = {
-      ...AppState.menuUiState,
-      chapterId: 'ALL',
-      search: '',
-      onlyReady: false,
-      activeGroups: {},
-    };
-    rerenderActiveCurriculumMenu(mode);
-  },
-
-  toggleStudyTray(subjectId, chapterId, lessonId, title, chapterLabel, sets, mode = 'student') {
-    const tray = loadStudyTray();
-    const existsIdx = tray.findIndex((x) => Number(x.lessonId) === Number(lessonId));
-    if (existsIdx >= 0) {
-      tray.splice(existsIdx, 1);
-      saveStudyTray(tray);
-      showToast('Đã bỏ bài học khỏi khay ôn tập');
-    } else {
-      tray.push({ subjectId, chapterId, lessonId, title, chapterLabel, sets });
-      saveStudyTray(tray);
-      showToast('☕ Đã thêm vào khay ôn tập của bạn!');
-    }
-    rerenderActiveCurriculumMenu(mode);
-  },
-
-  openStudyTrayModal(mode = 'student') {
-    showModal(renderStudyTrayModalHtml(mode));
-  },
-
-  removeStudyTrayItem(lessonId, mode = 'student') {
-    const tray = loadStudyTray().filter((x) => Number(x.lessonId) !== Number(lessonId));
-    saveStudyTray(tray);
-    showModal(renderStudyTrayModalHtml(mode));
-    rerenderActiveCurriculumMenu(mode);
-  },
-
-  clearStudyTray(mode = 'student') {
-    saveStudyTray([]);
-    showModal(renderStudyTrayModalHtml(mode));
-    rerenderActiveCurriculumMenu(mode);
-    showToast('Đã làm trống khay ôn tập');
   },
 
   // ---------------- CẤU HÌNH GEMINI AI & UPLOAD PDF TỰ ĐỘNG TẠO ĐỀ ----------------

@@ -245,9 +245,6 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
 
             <!-- Thanh menu điều hướng chính (hover nền nâu espresso #53382c) -->
             <nav class="flex items-center gap-0.5" aria-label="Điều hướng chính">
-              <button onclick="window.SpaceXApp.navigate('#/menu')" class="hl-nav-link">
-                Thực Đơn
-              </button>
               <a href="#band-hk1" onclick="document.getElementById('band-hk1')?.scrollIntoView({behavior:'smooth'});return false;" class="hl-nav-link">
                 ${hk1Count} Đề HK1
               </a>
@@ -256,6 +253,9 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
               </a>
               <a href="#band-toan11" onclick="document.getElementById('band-toan11')?.scrollIntoView({behavior:'smooth'});return false;" class="hl-nav-link">
                 Toán 11
+              </a>
+              <a href="#landing-hk1" onclick="document.getElementById('landing-hk1')?.scrollIntoView({behavior:'smooth'});return false;" class="hl-nav-link">
+                Kho Đề Thi
               </a>
               <a href="#landing-community" onclick="document.getElementById('landing-community')?.scrollIntoView({behavior:'smooth'});return false;" class="hl-nav-link">
                 Cộng Đồng
@@ -299,7 +299,6 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
         <!-- Menu xổ xuống trên Mobile -->
         <div id="hl-mobile-menu" class="hidden lg:hidden bg-[#53382c] border-t border-[#f1bc7a]/25">
           <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col divide-y divide-white/10 text-xs font-extrabold uppercase tracking-wider text-white">
-            <button onclick="window.SpaceXApp.toggleLandingMenu();window.SpaceXApp.navigate('#/menu')" class="py-2.5 text-left text-[#f1bc7a] hover:text-white">☕ Thực đơn Chương & Bài học</button>
             <a href="#band-hk1" onclick="window.SpaceXApp.toggleLandingMenu();document.getElementById('band-hk1')?.scrollIntoView({behavior:'smooth'});return false;" class="py-2.5 hover:text-[#f1bc7a]">Bộ ${hk1Count} Đề Cuối HK1</a>
             <a href="#band-toan12" onclick="window.SpaceXApp.toggleLandingMenu();document.getElementById('band-toan12')?.scrollIntoView({behavior:'smooth'});return false;" class="py-2.5 hover:text-[#f1bc7a]">Chuyên đề Toán 12</a>
             <a href="#band-toan11" onclick="window.SpaceXApp.toggleLandingMenu();document.getElementById('band-toan11')?.scrollIntoView({behavior:'smooth'});return false;" class="py-2.5 hover:text-[#f1bc7a]">Lộ trình Toán 11</a>
@@ -505,7 +504,7 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
               12 Trắc nghiệm &nbsp;•&nbsp; 4 Đúng/Sai &nbsp;•&nbsp; 6 Trả lời ngắn
             </div>
             <div class="mt-7 flex flex-wrap items-center gap-3">
-              <button onclick="window.SpaceXApp.navigate('#/menu?subjectId=1&chapterId=6')" class="hl-outline-btn hl-outline-gold">
+              <button onclick="window.SpaceXApp.navigate('#/register')" class="hl-outline-btn hl-outline-gold">
                 Khám phá thêm
               </button>
               <a
@@ -542,7 +541,7 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
               ${s.grade12Chapters} Chương học &nbsp;•&nbsp; Công thức LaTeX chuẩn &nbsp;•&nbsp; Miễn phí
             </div>
             <div class="mt-7 flex flex-wrap items-center md:justify-end gap-3">
-              <button onclick="window.SpaceXApp.navigate('#/menu?subjectId=1')" class="hl-outline-btn hl-outline-green">
+              <button onclick="window.SpaceXApp.navigate('#/register')" class="hl-outline-btn hl-outline-green">
                 Khám phá thêm
               </button>
             </div>
@@ -572,7 +571,7 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
               ${s.grade11Chapters} Chương nền tảng &nbsp;•&nbsp; Cập nhật liên tục &nbsp;•&nbsp; Miễn phí
             </div>
             <div class="mt-7 flex flex-wrap items-center gap-3">
-              <button onclick="window.SpaceXApp.navigate('#/menu?subjectId=2')" class="hl-outline-btn hl-outline-espresso">
+              <button onclick="window.SpaceXApp.navigate('#/register')" class="hl-outline-btn hl-outline-espresso">
                 Khám phá thêm
               </button>
             </div>

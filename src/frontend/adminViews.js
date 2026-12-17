@@ -1,6 +1,5 @@
 import { renderMathText } from './mathRenderer.js';
 import { renderGithubContributionGraphHtml } from './studentViews.js';
-import { renderCurriculumMenuView } from './curriculumMenu.js';
 
 /**
  * 11. TRANG QUẢN TRỊ ADMIN DASHBOARD (#/admin/dashboard)
@@ -569,13 +568,162 @@ function renderGroupedLessonOptionsHtml(rawLessons = [], chapterId = null, selec
 /**
  * 13. TRANG QUẢN LÝ CHƯƠNG & BÀI HỌC (#/admin/curriculum)
  */
-export function renderAdminCurriculumView(curriculum, selectedSubjectId = null, uiState = {}) {
-  return renderCurriculumMenuView({
-    mode: 'admin',
-    curriculum,
-    selectedSubjectId,
-    uiState,
-  });
+export function renderAdminCurriculumView(curriculum, selectedSubjectId = null) {
+  const subjects = curriculum?.subjects || [];
+  const effectiveSubjId = Number(selectedSubjectId) || Number(window.SpaceXApp?.currentSubjectId) || (subjects[0]?.id || 1);
+  const activeSubject = subjects.find((s) => Number(s.id) === effectiveSubjId) || subjects[0];
+  // Tuyệt đối chỉ hiển thị môn được chọn, không bao giờ gom chung 11 và 12
+  const filteredSubjects = activeSubject ? [activeSubject] : [];
+
+  const groupLessonsBySection = (lessons = []) => {
+    const groups = [];
+    const map = new Map();
+    for (const les of lessons) {
+      const gName = les.description || 'DANH SÁCH PHẦN HỌC';
+      if (!map.has(gName)) {
+        const gObj = { groupName: gName, items: [] };
+        map.set(gName, gObj);
+        groups.push(gObj);
+      }
+      map.get(gName).items.push(les);
+    }
+    return groups;
+  };
+
+  const headerTitle = `Lộ trình Chương & Bài học ${activeSubject?.name || 'Toán học'} (${activeSubject?.chapters?.length || 0} Chương / Chuyên đề lớn)`;
+
+  return `
+    <div class="space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900">${headerTitle}</h1>
+          <p class="text-sm text-slate-500 mt-1">
+            Nhấn nút <strong>"📤 Upload PDF vào phần này"</strong> tại bất kỳ dòng nào để tải file PDF đề bài & đáp án vào đúng vị trí đó.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="window.SpaceXApp.restoreDefaultCurriculum()" class="btn bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm">
+            ♻️ Khôi phục bài học đã xóa
+          </button>
+          <button onclick="window.SpaceXApp.openAddChapterModal()" class="btn btn-primary">
+            + Thêm Chương / Chuyên đề
+          </button>
+          <button onclick="window.SpaceXApp.openAddLessonModal()" class="btn btn-secondary">
+            + Thêm Phần / Tiết học
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab chuyển đổi giữa Toán 12 và Toán 11 (Tách biệt hoàn toàn, không gộp chung) -->
+      <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+        ${subjects
+          .map((s) => {
+            const isCurrent = Number(s.id) === Number(activeSubject?.id);
+            return `
+            <button
+              onclick="window.SpaceXApp.selectSubjectAndNavigateAdmin(${s.id})"
+              class="px-5 py-2.5 text-sm font-bold rounded-xl transition flex items-center gap-2 ${
+                isCurrent
+                  ? 'bg-blue-600 text-white shadow-md'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              }"
+            >
+              <span>${s.grade === 11 ? '📗' : '📘'}</span>
+              <span>${s.name} (${s.chapters?.length || 0} chương)</span>
+            </button>
+          `;
+          })
+          .join('')}
+      </div>
+
+      ${filteredSubjects
+        .map(
+          (subj) => `
+        <div class="space-y-6">
+          ${subj.chapters
+            .map((ch) => {
+              const groups = groupLessonsBySection(ch.lessons);
+              return `
+              <div class="card overflow-hidden border-2 border-slate-300 shadow-sm">
+                <!-- Banner Đỏ: Tên Chương / Chuyên đề -->
+                <div class="bg-red-600 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="font-extrabold text-sm sm:text-base uppercase tracking-wide text-yellow-200">
+                      ${ch.name}
+                    </div>
+                    <div class="text-xs text-red-100 mt-0.5">${ch.description || ''} (${ch.lessons.length} phần)</div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button onclick="window.SpaceXApp.openAddLessonModal(${ch.id})" class="px-3 py-1.5 rounded-lg bg-white text-red-700 font-bold text-xs hover:bg-yellow-50">
+                      + Thêm Phần / Tiết
+                    </button>
+                    <button onclick="window.SpaceXApp.deleteChapter(${ch.id}, '${ch.name.replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-lg bg-red-800 hover:bg-red-900 text-white text-xs">
+                      Xóa Chương
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Các Nhóm [BÀI 1], [BÀI 2]... màu vàng & Danh sách Tiết học -->
+                <div class="divide-y divide-slate-200">
+                  ${groups
+                    .map(
+                      (grp) => `
+                    <div>
+                      <div class="bg-yellow-300 text-red-700 font-extrabold text-xs sm:text-sm uppercase px-4 py-2 text-center border-b border-slate-300">
+                        ${grp.groupName}
+                      </div>
+                      <div class="divide-y divide-slate-200 bg-white">
+                        ${grp.items
+                          .map(
+                            (les) => `
+                          <div class="px-4 py-2.5 hover:bg-blue-50/50 transition flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                              <span class="text-xs sm:text-sm font-semibold text-slate-900">${les.name}</span>
+                              ${
+                                (les.totalSets || 0) > 0
+                                  ? `<span class="badge badge-success">✓ Đã có ${les.totalSets} bộ đề</span>`
+                                  : `<span class="text-xs text-slate-400">(Chưa có PDF)</span>`
+                              }
+                            </div>
+                            <div class="flex items-center gap-2">
+                              <button
+                                onclick="window.SpaceXApp.jumpToUploadForLesson(${ch.id}, ${les.id}, ${subj.id})"
+                                class="btn btn-primary text-xs py-1 px-3"
+                              >
+                                📤 Upload PDF vào phần này
+                              </button>
+                              ${
+                                (les.totalSets || 0) > 0
+                                  ? `<span class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2 py-1 font-semibold ml-2" title="Đã khóa nút xóa vì mục này đang có bộ đề thi">🔒 Đã bảo vệ</span>`
+                                  : `<button
+                                      onclick="window.SpaceXApp.deleteLesson(${les.id}, '${les.name.replace(/'/g, "\\'")}')"
+                                      class="text-xs text-slate-400 hover:text-red-600 hover:underline font-medium px-2 ml-2"
+                                      title="Ẩn mục bài học trống này (có thể khôi phục lại)"
+                                    >
+                                      Ẩn mục
+                                    </button>`
+                              }
+                            </div>
+                          </div>
+                        `
+                          )
+                          .join('')}
+                      </div>
+                    </div>
+                  `
+                    )
+                    .join('')}
+                </div>
+              </div>
+            `;
+            })
+            .join('')}
+        </div>
+      `
+        )
+        .join('')}
+    </div>
+  `;
 }
 
 /**
