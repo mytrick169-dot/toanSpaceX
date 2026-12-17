@@ -218,17 +218,116 @@ export function renderMathText(rawText) {
   return renderMathTextCore(fullText);
 }
 
-function renderMathTextCore(text) {
+/**
+ * Chuyển đổi mảng dòng bảng (Markdown |...| hoặc LaTeX \begin{tabular}) sang HTML <table> đẹp, có cuộn ngang
+ */
+function renderStructuredTableHtml(rows, hasHeader = true) {
+  if (!rows || rows.length === 0) return '';
+  const bodyRows = rows
+    .map((cells, rIdx) => {
+      const isHdr = hasHeader && rIdx === 0;
+      const tag = isHdr ? 'th' : 'td';
+      const tds = cells
+        .map((cell) => {
+          const inner = renderInlineWithBoldAndMath(String(cell || '').trim());
+          return `<${tag}>${inner || '&nbsp;'}</${tag}>`;
+        })
+        .join('');
+      return `<tr>${tds}</tr>`;
+    })
+    .join('');
+  return `<div class="math-table-wrap"><table class="math-table">${bodyRows}</table></div>`;
+}
+
+/**
+ * Chuyển đổi khối \begin{tabular}{...}...\end{tabular} thành HTML table (hỗ trợ $...$ trong từng ô)
+ */
+function parseLatexTabularToHtml(block) {
+  const m = block.match(/\\begin\{tabular\}\{[^}]*\}([\s\S]*?)\\end\{tabular\}/);
+  if (!m) return renderInlineWithBoldAndMath(block);
+  const rawBody = m[1].replace(/\\hline/g, '').replace(/\\cline\{[^}]*\}/g, '').trim();
+  const rawRows = rawBody
+    .split(/\\\\/)
+    .map((r) => r.trim())
+    .filter(Boolean);
+  const rows = rawRows.map((r) => r.split('&').map((c) => c.trim()));
+  return renderStructuredTableHtml(rows, true);
+}
+
+/**
+ * Render đoạn văn bản có thể chứa bảng Markdown (| a | b |) ở giữa các đoạn text thường
+ */
+function renderSegmentWithMarkdownTables(segment) {
+  const lines = String(segment || '').split('\n');
+  let html = '';
+  let textBuf = [];
+  let i = 0;
+
+  const flushText = () => {
+    if (!textBuf.length) return;
+    const joined = textBuf.join('\n');
+    if (joined.length) html += renderInlineWithBoldAndMath(joined);
+    textBuf = [];
+  };
+
+  while (i < lines.length) {
+    const line = lines[i].trim();
+    const next = i + 1 < lines.length ? lines[i + 1].trim() : '';
+    const isPipeRow = (s) => /^\|.*\|$/.test(s) && (s.match(/\|/g) || []).length >= 3;
+    const isSepRow = (s) => /^\|[\s:|\-]+\|$/.test(s) && s.includes('-');
+
+    if (isPipeRow(line) && isSepRow(next)) {
+      // Bỏ bớt xuống dòng thừa ngay trước bảng
+      while (textBuf.length && textBuf[textBuf.length - 1].trim() === '') textBuf.pop();
+      flushText();
+      const splitRow = (s) =>
+        s
+          .replace(/^\|/, '')
+          .replace(/\|$/, '')
+          .split('|')
+          .map((c) => c.trim());
+      const rows = [splitRow(line)];
+      i += 2;
+      while (i < lines.length && isPipeRow(lines[i].trim())) {
+        rows.push(splitRow(lines[i].trim()));
+        i++;
+      }
+      html += renderStructuredTableHtml(rows, true);
+      while (i < lines.length && lines[i].trim() === '') i++;
+      continue;
+    }
+
+    textBuf.push(lines[i]);
+    i++;
+  }
+  flushText();
+  return html;
+}
+
+/**
+ * Render văn bản thường (escape HTML + hỗ trợ **in đậm** + xuống dòng)
+ */
+function renderPlainText(raw) {
+  let out = escapeHtml(raw);
+  out = out.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+  out = out.replace(/\n/g, '<br/>');
+  return out;
+}
+
+function renderInlineWithBoldAndMath(text) {
+  const normalized = String(text || '')
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_, inner) => `$$${inner}$$`)
+    .replace(/\\\(([^)\n]+?)\\\)/g, (_, inner) => `$${inner}$`);
   const tokens = [];
   let lastIndex = 0;
   const mathRegex = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g;
   let match;
 
-  while ((match = mathRegex.exec(text)) !== null) {
+  while ((match = mathRegex.exec(normalized)) !== null) {
     if (match.index > lastIndex) {
       tokens.push({
         type: 'text',
-        value: escapeHtml(text.slice(lastIndex, match.index)).replace(/\n/g, '<br/>'),
+        value: renderPlainText(normalized.slice(lastIndex, match.index)),
       });
     }
     if (match[1] !== undefined) {
@@ -245,12 +344,32 @@ function renderMathTextCore(text) {
     lastIndex = mathRegex.lastIndex;
   }
 
-  if (lastIndex < text.length) {
+  if (lastIndex < normalized.length) {
     tokens.push({
       type: 'text',
-      value: escapeHtml(text.slice(lastIndex)).replace(/\n/g, '<br/>'),
+      value: renderPlainText(normalized.slice(lastIndex)),
     });
   }
 
   return tokens.map((t) => t.value).join('');
+}
+
+function renderMathTextCore(text) {
+  const normalized = String(text || '').replace(/\r\n/g, '\n');
+  if (!normalized.includes('\\begin{tabular}')) {
+    return renderSegmentWithMarkdownTables(normalized);
+  }
+  const tabRegex = /\\begin\{tabular\}\{[^}]*\}[\s\S]*?\\end\{tabular\}/g;
+  let html = '';
+  let last = 0;
+  let m;
+  while ((m = tabRegex.exec(normalized)) !== null) {
+    const before = normalized.slice(last, m.index).replace(/\n+$/, '');
+    if (before) html += renderSegmentWithMarkdownTables(before);
+    html += parseLatexTabularToHtml(m[0]);
+    last = tabRegex.lastIndex;
+  }
+  const after = normalized.slice(last).replace(/^\n+/, '');
+  if (after) html += renderSegmentWithMarkdownTables(after);
+  return html;
 }
