@@ -20,10 +20,15 @@ const XmasState = {
   flakes: [],
   santaEl: null,
   santaFlipEl: null,
+  sleighEl: null,
+  sleighFlipEl: null,
   giftsLayerEl: null,
   tipEl: null,
   santaX: 40,
   santaDir: 1, // 1: sang phải, -1: sang trái
+  sleighX: -240,
+  sleighDir: 1,
+  sleighBaseY: 112,
   santaPausedUntil: 0,
   nextPauseAt: 0,
   nextGiftAt: 0,
@@ -486,18 +491,69 @@ export function isChristmasEnabled() {
   return XmasState.enabled;
 }
 
+function renderGlobalSkySleighSvg() {
+  return `
+    <svg width="230" height="66" viewBox="0 0 230 66" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="xmas-sky-sleigh-svg">
+      <!-- Bụi sao vàng & ký hiệu toán nhỏ lấp lánh phía sau -->
+      <circle cx="8" cy="40" r="1.8" fill="#fde68a" opacity="0.65"/>
+      <circle cx="20" cy="32" r="2.4" fill="#f1bc7a" opacity="0.8"/>
+      <circle cx="32" cy="43" r="1.7" fill="#fffbeb" opacity="0.85"/>
+      <text x="16" y="24" font-size="9" font-weight="800" fill="#fde68a" opacity="0.85">∫</text>
+      <text x="29" y="54" font-size="8" font-weight="800" fill="#bae6fd" opacity="0.8">π</text>
+
+      <!-- Thanh trượt vàng của xe -->
+      <path d="M40 50 C64 52, 98 52, 114 43" stroke="#f1bc7a" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M49 42 L59 50 M90 42 L97 48" stroke="#f1bc7a" stroke-width="2.2" stroke-linecap="round"/>
+      <!-- Thân xe trượt tuyết đỏ đô viền vàng -->
+      <path d="M46 31 C46 41, 58 44, 84 44 C98 44, 106 38, 107 30 L96 30 C94 36, 84 36, 79 31 L46 31 Z" fill="#dc2626" stroke="#f1bc7a" stroke-width="1.6"/>
+
+      <!-- Túi quà kiến thức Toán sau xe có thẻ đồ thị nhỏ -->
+      <g transform="translate(51 11) rotate(-10)">
+        <rect x="0" y="0" width="22" height="16" rx="2.5" fill="#fffdf7" stroke="#f1bc7a" stroke-width="1.2"/>
+        <path d="M3 13 C7 3, 12 3, 15 9 C17 13, 19 10, 20 3" stroke="#b22830" stroke-width="1.5" fill="none"/>
+      </g>
+      <circle cx="62" cy="27" r="10.5" fill="#d49b54" stroke="#f1bc7a" stroke-width="1.3"/>
+      <text x="62" y="31" text-anchor="middle" font-size="9.5" font-weight="900" fill="#7f1d1d">f(x)</text>
+
+      <!-- Ông già Noel ngồi lái vẫy tay -->
+      <circle cx="84" cy="24" r="5.6" fill="#fed7aa"/>
+      <path d="M78 27 C79 33, 88 33, 90 27 Z" fill="#ffffff"/>
+      <path d="M78 21 C80 13, 89 13, 93 19 Z" fill="#dc2626"/>
+      <rect x="77" y="19.5" width="13" height="2.8" rx="1.4" fill="#ffffff"/>
+      <circle cx="93.5" cy="19" r="2.2" fill="#ffffff"/>
+
+      <!-- Dây cương lấp lánh -->
+      <path d="M93 29 Q126 37 160 28" stroke="#f1bc7a" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.9"/>
+      <path d="M93 31 Q148 42 198 28" stroke="#fde68a" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.8"/>
+
+      <!-- Tuần lộc 1 -->
+      <g transform="translate(144 16)">
+        <ellipse cx="15" cy="19" rx="10" ry="5" fill="#f6d3a5"/>
+        <path d="M22 17 L27 10 L32 11 L29 16" fill="#f6d3a5"/>
+        <path d="M26 10 L24 3 M28 9 L31 4" stroke="#fde68a" stroke-width="1.3" stroke-linecap="round"/>
+        <circle cx="32.5" cy="11.2" r="1.6" fill="#ef4444"/>
+        <path d="M10 22 L5 31 M14 23 L13 32 M19 22 L24 30 M23 21 L29 27" stroke="#f6d3a5" stroke-width="2" stroke-linecap="round"/>
+      </g>
+      <!-- Tuần lộc đầu đàn mũi đỏ phát sáng Rudolph -->
+      <g transform="translate(186 11)">
+        <ellipse cx="15" cy="19" rx="10.5" ry="5.2" fill="#fde68a"/>
+        <path d="M23 17 L28 10 L33 11 L30 16" fill="#fde68a"/>
+        <path d="M27 10 L25 2 M29 9 L33 3" stroke="#fffbeb" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="34" cy="11.2" r="2.3" fill="#ef4444"/>
+        <circle cx="34" cy="11.2" r="5.5" fill="#ef4444" fill-opacity="0.35"/>
+        <path d="M10 22 L4 31 M14 23 L13 32 M20 22 L25 30 M23 21 L31 26" stroke="#fde68a" stroke-width="2" stroke-linecap="round"/>
+      </g>
+    </svg>
+  `;
+}
+
 function loadSavedPreference() {
+  // Luôn mặc định BẬT hiệu ứng Giáng sinh trừ khi người dùng tự bấm nút Tắt
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'off') return false;
-    if (saved === 'on') return true;
   } catch {
     // ignore
-  }
-  if (typeof window !== 'undefined' && window.matchMedia) {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return false;
-    }
   }
   return true;
 }
@@ -507,33 +563,33 @@ function createFlake(randomY = false) {
   const h = XmasState.height || window.innerHeight || 800;
   const focus = XmasState.isExamFocus;
 
-  // Khi đang làm bài thi: ưu tiên tuyết rơi nhẹ hai bên mép để giữa màn hình sạch tuyệt đối
+  // Khi đang làm bài thi: tuyết vẫn rơi thơ mộng quanh 2 bên trời đêm và rải nhẹ toàn màn hình
   let x = Math.random() * w;
-  if (focus && Math.random() < 0.78) {
-    x = Math.random() < 0.5 ? Math.random() * (w * 0.16) : w - Math.random() * (w * 0.16);
+  if (focus && Math.random() < 0.62) {
+    x = Math.random() < 0.5 ? Math.random() * (w * 0.22) : w - Math.random() * (w * 0.22);
   }
 
   const layer = Math.random(); // 0..1 độ sâu
   return {
     x,
     y: randomY ? Math.random() * h : -12 - Math.random() * 40,
-    r: focus ? 1.2 + layer * 2.1 : 1.4 + layer * 3.1,
-    vy: (focus ? 16 : 24) + layer * (focus ? 20 : 38),
-    vx: -8 + Math.random() * 16,
+    r: focus ? 1.5 + layer * 2.5 : 1.6 + layer * 3.4,
+    vy: (focus ? 20 : 28) + layer * (focus ? 26 : 44),
+    vx: -10 + Math.random() * 20,
     phase: Math.random() * Math.PI * 2,
-    swayAmp: 10 + Math.random() * 18,
-    swayFreq: 0.6 + Math.random() * 0.9,
-    alpha: (focus ? 0.24 : 0.42) + layer * (focus ? 0.24 : 0.46),
-    isCrystal: !focus && layer > 0.76,
+    swayAmp: 12 + Math.random() * 22,
+    swayFreq: 0.65 + Math.random() * 0.95,
+    alpha: (focus ? 0.36 : 0.52) + layer * (focus ? 0.36 : 0.44),
+    isCrystal: layer > (focus ? 0.8 : 0.72),
     rot: Math.random() * Math.PI,
-    rotSpeed: (-0.5 + Math.random()) * 0.9,
+    rotSpeed: (-0.6 + Math.random() * 1.2) * 0.9,
   };
 }
 
 function rebuildFlakes() {
   const w = window.innerWidth || 1280;
   const isMobile = w < 640;
-  const targetCount = XmasState.isExamFocus ? (isMobile ? 10 : 18) : isMobile ? 28 : 54;
+  const targetCount = XmasState.isExamFocus ? (isMobile ? 20 : 38) : isMobile ? 40 : 78;
   XmasState.flakes = Array.from({ length: targetCount }, () => createFlake(true));
 }
 
@@ -615,29 +671,29 @@ function showBriefCheerTip() {
 function updateSanta(now, dtSec) {
   if (!XmasState.santaEl || !XmasState.santaFlipEl) return;
   const w = XmasState.width || window.innerWidth || 1280;
-  const santaWidth = XmasState.isExamFocus ? 114 : w < 640 ? 124 : 166;
+  const santaWidth = XmasState.isExamFocus ? 132 : w < 640 ? 126 : 166;
   const minX = 10;
   const maxX = Math.max(minX + 40, w - santaWidth - 16);
 
   const isPaused = now < XmasState.santaPausedUntil;
   if (!isPaused) {
-    const speed = XmasState.isExamFocus ? 22 : w < 640 ? 32 : 44;
+    const speed = XmasState.isExamFocus ? 32 : w < 640 ? 38 : 56;
     XmasState.santaX += XmasState.santaDir * speed * dtSec;
 
     if (XmasState.santaX >= maxX) {
       XmasState.santaX = maxX;
       XmasState.santaDir = -1;
-      XmasState.santaPausedUntil = now + 900;
+      XmasState.santaPausedUntil = now + 750;
     } else if (XmasState.santaX <= minX) {
       XmasState.santaX = minX;
       XmasState.santaDir = 1;
-      XmasState.santaPausedUntil = now + 900;
+      XmasState.santaPausedUntil = now + 750;
     }
 
     // Thỉnh thoảng dừng nhẹ vẫy tay và thả 1 thẻ kiến thức Toán (ngoài phòng thi)
     if (!XmasState.isExamFocus && now >= XmasState.nextPauseAt) {
-      XmasState.santaPausedUntil = now + 2200;
-      XmasState.nextPauseAt = now + 12000 + Math.random() * 6000;
+      XmasState.santaPausedUntil = now + 2000;
+      XmasState.nextPauseAt = now + 11000 + Math.random() * 5000;
       spawnMathGiftFromSack();
       showBriefCheerTip();
     }
@@ -650,7 +706,24 @@ function updateSanta(now, dtSec) {
   // Thả thẻ kiến thức Toán (Bảng biến thiên, Đồ thị, Oxyz, Tích phân...) đều đặn từ túi quà
   if (now >= XmasState.nextGiftAt) {
     spawnMathGiftFromSack();
-    XmasState.nextGiftAt = now + (XmasState.isExamFocus ? 8500 : 3800 + Math.random() * 1600);
+    XmasState.nextGiftAt = now + (XmasState.isExamFocus ? 5200 : 3000 + Math.random() * 1200);
+  }
+
+  // Di chuyển xe tuần lộc Ông già Noel lướt qua bầu trời đêm trên toàn bộ web
+  if (XmasState.sleighEl && XmasState.sleighFlipEl) {
+    const sleighSpeed = XmasState.isExamFocus ? 42 : 64;
+    XmasState.sleighX += XmasState.sleighDir * sleighSpeed * dtSec;
+    if (XmasState.sleighDir === 1 && XmasState.sleighX > w + 260) {
+      XmasState.sleighDir = -1;
+      XmasState.sleighBaseY = XmasState.isExamFocus ? 106 : 112 + Math.random() * 90;
+    } else if (XmasState.sleighDir === -1 && XmasState.sleighX < -280) {
+      XmasState.sleighDir = 1;
+      XmasState.sleighBaseY = XmasState.isExamFocus ? 106 : 112 + Math.random() * 90;
+    }
+    const waveY = Math.sin(now * 0.0014) * 14;
+    const tilt = Math.cos(now * 0.0014) * 3 * XmasState.sleighDir;
+    XmasState.sleighEl.style.transform = `translate3d(${XmasState.sleighX.toFixed(1)}px, ${(XmasState.sleighBaseY + waveY).toFixed(1)}px, 0) rotate(${tilt.toFixed(1)}deg)`;
+    XmasState.sleighFlipEl.style.transform = XmasState.sleighDir === 1 ? 'scaleX(1)' : 'scaleX(-1)';
   }
 }
 
@@ -748,6 +821,13 @@ export function initChristmasTheme() {
   overlay.setAttribute('aria-hidden', 'true');
   overlay.innerHTML = `
     <canvas id="xmas-snow-canvas"></canvas>
+    <div id="xmas-sleigh-stage">
+      <div id="xmas-sky-sleigh">
+        <div id="xmas-sky-sleigh-flip">
+          ${renderGlobalSkySleighSvg()}
+        </div>
+      </div>
+    </div>
     <div id="xmas-santa-stage">
       <div id="xmas-gifts-layer"></div>
       <div id="xmas-santa-walker">
@@ -764,6 +844,8 @@ export function initChristmasTheme() {
   XmasState.ctx = XmasState.canvas?.getContext('2d') || null;
   XmasState.santaEl = document.getElementById('xmas-santa-walker');
   XmasState.santaFlipEl = document.getElementById('xmas-santa-flip');
+  XmasState.sleighEl = document.getElementById('xmas-sky-sleigh');
+  XmasState.sleighFlipEl = document.getElementById('xmas-sky-sleigh-flip');
   XmasState.giftsLayerEl = document.getElementById('xmas-gifts-layer');
   XmasState.tipEl = document.getElementById('xmas-santa-tip');
 
@@ -771,9 +853,11 @@ export function initChristmasTheme() {
   rebuildFlakes();
 
   const now = performance.now();
-  XmasState.santaX = Math.min(80, Math.max(16, (XmasState.width || 1280) * 0.08));
-  XmasState.nextPauseAt = now + 9500;
-  XmasState.nextGiftAt = now + 600;
+  XmasState.santaX = Math.min(120, Math.max(24, (XmasState.width || 1280) * 0.1));
+  XmasState.sleighX = Math.min(260, Math.max(40, (XmasState.width || 1280) * 0.16));
+  XmasState.sleighBaseY = 114;
+  XmasState.nextPauseAt = now + 9000;
+  XmasState.nextGiftAt = now + 500;
 
   window.addEventListener('resize', () => {
     resizeCanvas();

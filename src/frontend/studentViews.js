@@ -689,7 +689,7 @@ export function renderStudentExamTakeView(takeState, currentQuestionIdx = 0) {
   const progressPercent = totalQ > 0 ? Math.round((answeredCount / totalQ) * 100) : 0;
 
   return `
-    <div class="space-y-4 pb-16">
+    <div class="space-y-4 pb-24">
       <!-- Thanh Header Cố định khi làm bài: Tên đề, Đồng hồ đếm ngược, Tải PDF gốc, Nút Nộp bài -->
       <div class="card p-4 sticky top-2 z-20 bg-white/95 backdrop-blur border-blue-200 shadow-md">
         <div class="flex flex-wrap items-center justify-between gap-4">

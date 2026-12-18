@@ -479,22 +479,22 @@ function renderForgotPasswordPage() {
   const lastUsername = (localStorage.getItem('spacex_last_username') || '').replace(/"/g, '&quot;');
 
   appRoot.innerHTML = `
-    <div class="min-h-screen bg-gradient-to-b from-[#edf3fb] via-[#faf6f0] to-[#f4ebe0] flex flex-col">
+    <div class="min-h-screen bg-[#faf6f0] xmas-auth-shell flex flex-col">
       <div class="h-2 bg-[#b22830] border-b border-[#f1bc7a]/60"></div>
-      <div class="flex-1 flex flex-col justify-center py-10 px-4 pb-20">
+      <div class="flex-1 flex flex-col justify-center py-10 px-4 pb-28">
       <div class="max-w-md w-full mx-auto">
         <div class="mb-4 flex items-center justify-between gap-2">
-          <button type="button" onclick="window.SpaceXApp.navigate('#/')" class="text-xs font-bold text-[#6c584c] hover:text-[#b22830] transition inline-flex items-center gap-1">
+          <button type="button" onclick="window.SpaceXApp.navigate('#/')" class="text-xs font-bold text-[#6c584c] xmas-auth-sub hover:text-[#f1bc7a] transition inline-flex items-center gap-1">
             ← Về trang chủ Space X Math
           </button>
-          <span class="text-[11px] font-bold text-[#8f1d24] bg-white/85 px-2.5 py-0.5 rounded-full border border-[#e6c9be]">🎄 Giáng sinh 2026</span>
+          <span class="text-[11px] font-bold text-[#8f1d24] bg-white/95 px-2.5 py-0.5 rounded-full border border-[#e6c9be] shadow-sm">🎄 Giáng sinh 2026</span>
         </div>
         <div class="text-center mb-6">
           <div class="inline-flex items-center justify-center mb-3 cursor-pointer" onclick="window.SpaceXApp.navigate('#/')">
             ${renderBrandEmblemSvg(92, 'dark')}
           </div>
-          <h1 class="font-display text-3xl font-extrabold uppercase tracking-wide text-[#53382c]">Khôi phục Mật khẩu</h1>
-          <p class="text-sm text-[#6c584c] mt-1">
+          <h1 class="font-display text-3xl font-extrabold uppercase tracking-wide text-[#53382c] xmas-auth-title">Khôi phục Mật khẩu</h1>
+          <p class="text-sm text-[#6c584c] xmas-auth-sub mt-1">
             Nhập tên đăng nhập và <strong>Mã VIP</strong> do Giáo viên cấp để tạo mật khẩu mới.
           </p>
         </div>
@@ -613,22 +613,22 @@ function renderAuthPage(mode = 'login') {
   const lastUsername = localStorage.getItem('spacex_last_username') || '';
 
   appRoot.innerHTML = `
-    <div class="min-h-screen bg-gradient-to-b from-[#edf3fb] via-[#faf6f0] to-[#f4ebe0] flex flex-col">
+    <div class="min-h-screen bg-[#faf6f0] xmas-auth-shell flex flex-col">
       <div class="h-2 bg-[#b22830] border-b border-[#f1bc7a]/60"></div>
-      <div class="flex-1 flex flex-col justify-center py-10 px-4 pb-20">
+      <div class="flex-1 flex flex-col justify-center py-10 px-4 pb-28">
       <div class="max-w-md w-full mx-auto">
         <div class="mb-4 flex items-center justify-between gap-2">
-          <button type="button" onclick="window.SpaceXApp.navigate('#/')" class="text-xs font-bold text-[#6c584c] hover:text-[#b22830] transition inline-flex items-center gap-1">
+          <button type="button" onclick="window.SpaceXApp.navigate('#/')" class="text-xs font-bold text-[#6c584c] xmas-auth-sub hover:text-[#f1bc7a] transition inline-flex items-center gap-1">
             ← Về trang chủ Space X Math
           </button>
-          <span class="text-[11px] font-bold text-[#8f1d24] bg-white/85 px-2.5 py-0.5 rounded-full border border-[#e6c9be]">🎄 Giáng sinh 2026</span>
+          <span class="text-[11px] font-bold text-[#8f1d24] bg-white/95 px-2.5 py-0.5 rounded-full border border-[#e6c9be] shadow-sm">🎄 Giáng sinh 2026</span>
         </div>
         <div class="text-center mb-6 cursor-pointer" onclick="window.SpaceXApp.navigate('#/')">
           <div class="inline-flex items-center justify-center mb-2.5">
             ${renderBrandEmblemSvg(104, 'dark')}
           </div>
-          <h1 class="font-display text-3xl font-extrabold uppercase tracking-wider text-[#53382c]">SPACE X MATH</h1>
-          <p class="text-xs sm:text-sm text-[#6c584c] mt-1">
+          <h1 class="font-display text-3xl font-extrabold uppercase tracking-wider text-[#53382c] xmas-auth-title">SPACE X MATH</h1>
+          <p class="text-xs sm:text-sm text-[#6c584c] xmas-auth-sub mt-1">
             Nền tảng Học tập & Luyện thi Toán THPT Trực tuyến Miễn phí
           </p>
         </div>
@@ -865,7 +865,7 @@ function renderAppShell(contentHtml, activeRoute = '') {
       ];
 
   appRoot.innerHTML = `
-    <div class="min-h-screen flex flex-col bg-[#faf6f0]">
+    <div class="min-h-screen flex flex-col bg-[#faf6f0] xmas-app-shell">
       <!-- Top Header (Đỏ đô đặc trưng đồng bộ trang chủ) -->
       <header class="hl-header sticky top-0 z-30">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">

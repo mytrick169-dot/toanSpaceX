@@ -337,7 +337,6 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
 
       <!-- 2. HERO BANNER TRƯỢT TRÀN VIỀN MÙA GIÁNG SINH (3 SLIDE) -->
       <section class="relative w-full overflow-hidden bg-[#101c33]" aria-label="Banner nổi bật">
-        ${renderChristmasHeroSleighHtml()}
         <div class="relative min-h-[450px] sm:min-h-[500px] lg:min-h-[540px]">
           <!-- Slide 0: Làng gỗ Bắc Âu mùa Giáng sinh -->
           <div
