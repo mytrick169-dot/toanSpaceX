@@ -135,11 +135,16 @@ export function renderStudentDashboardView(data) {
 
   return `
     <div class="space-y-6">
-      <!-- Banner chào mừng học sinh -->
-      <div class="card p-6 bg-gradient-to-r from-[#b22830] via-[#8f1d24] to-[#53382c] text-white border-0 shadow-md">
-        <div class="flex flex-wrap items-center justify-between gap-4">
+      <!-- Banner chào mừng học sinh (Phong cách mùa Giáng sinh ấm áp) -->
+      <div
+        class="card p-6 text-white border-0 shadow-md relative overflow-hidden bg-cover bg-right"
+        style="background-image: linear-gradient(105deg, rgba(138, 22, 31, 0.94) 0%, rgba(83, 56, 44, 0.88) 58%, rgba(21, 35, 62, 0.72) 100%), url('/assets/xmas-hero-nordic.jpg');"
+      >
+        <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#f1bc7a]/20 border border-[#f1bc7a]/35 text-[#fce0be] text-xs font-semibold mb-2">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#f1bc7a]/20 border border-[#f1bc7a]/45 text-[#fce0be] text-xs font-semibold mb-2">
+              <span>🎄 Mùa Giáng sinh</span>
+              <span>•</span>
               <span>Lớp ${user.className || '12A1'}</span>
               <span>•</span>
               <span>Chuỗi học tập: ${stats.streakDays} ngày liên tiếp</span>
@@ -684,7 +689,7 @@ export function renderStudentExamTakeView(takeState, currentQuestionIdx = 0) {
   const progressPercent = totalQ > 0 ? Math.round((answeredCount / totalQ) * 100) : 0;
 
   return `
-    <div class="space-y-4">
+    <div class="space-y-4 pb-16">
       <!-- Thanh Header Cố định khi làm bài: Tên đề, Đồng hồ đếm ngược, Tải PDF gốc, Nút Nộp bài -->
       <div class="card p-4 sticky top-2 z-20 bg-white/95 backdrop-blur border-blue-200 shadow-md">
         <div class="flex flex-wrap items-center justify-between gap-4">

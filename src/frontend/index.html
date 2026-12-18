@@ -526,6 +526,317 @@
     .gh-level-4 {
       background-color: #216e39;
     }
+
+    /* ======================================================================
+       GIAO DIỆN & HOẠT CẢNH GIÁNG SINH SPACE X MATH (100% POINTER-EVENTS: NONE)
+       ====================================================================== */
+    #xmas-overlay-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      overflow: hidden;
+    }
+
+    #xmas-snow-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    #xmas-santa-stage {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 195px;
+      pointer-events: none;
+      z-index: 41;
+      overflow: visible;
+    }
+
+    #xmas-gifts-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    #xmas-santa-walker {
+      position: absolute;
+      bottom: 2px;
+      left: 0;
+      pointer-events: none;
+      will-change: transform;
+      transition: opacity 0.35s ease;
+    }
+
+    #xmas-santa-flip {
+      display: inline-block;
+      transform-origin: center bottom;
+      transition: transform 0.28s ease;
+    }
+
+    .xmas-santa-svg {
+      display: block;
+      width: 166px;
+      height: 124px;
+      transition: width 0.3s ease, height 0.3s ease;
+    }
+
+    .xmas-santa-bob {
+      animation: xmasSantaBob 0.56s ease-in-out infinite;
+      transform-origin: 125px 140px;
+    }
+    .xmas-boot-l {
+      animation: xmasBootLeft 0.56s ease-in-out infinite;
+      transform-origin: 112px 128px;
+    }
+    .xmas-boot-r {
+      animation: xmasBootRight 0.56s ease-in-out infinite;
+      transform-origin: 140px 128px;
+    }
+    .xmas-sack-sway {
+      animation: xmasSackBounce 0.56s ease-in-out infinite;
+      transform-origin: 96px 76px;
+    }
+    .xmas-hat-pom {
+      animation: xmasPomSwing 0.65s ease-in-out infinite;
+      transform-origin: 158px 34px;
+    }
+
+    #xmas-santa-walker.is-paused .xmas-santa-bob {
+      animation: xmasSantaIdle 1.6s ease-in-out infinite;
+    }
+    #xmas-santa-walker.is-paused .xmas-boot-l,
+    #xmas-santa-walker.is-paused .xmas-boot-r {
+      animation: none;
+    }
+
+    @keyframes xmasSantaBob {
+      0%, 100% { transform: translateY(0px) rotate(-1.2deg); }
+      50% { transform: translateY(-4.5px) rotate(1.4deg); }
+    }
+    @keyframes xmasSantaIdle {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-2.5px); }
+    }
+    @keyframes xmasBootLeft {
+      0%, 100% { transform: rotate(-13deg) translateY(0px); }
+      50% { transform: rotate(15deg) translateY(-3px); }
+    }
+    @keyframes xmasBootRight {
+      0%, 100% { transform: rotate(15deg) translateY(-3px); }
+      50% { transform: rotate(-13deg) translateY(0px); }
+    }
+    @keyframes xmasSackBounce {
+      0%, 100% { transform: rotate(-1.8deg) translateY(0px); }
+      50% { transform: rotate(2.2deg) translateY(-2.5px); }
+    }
+    @keyframes xmasPomSwing {
+      0%, 100% { transform: rotate(-6deg); }
+      50% { transform: rotate(9deg); }
+    }
+
+    /* Bong bóng lời chúc toán học nhỏ trên đầu Ông già Noel (tự ẩn khi làm bài thi) */
+    #xmas-santa-tip {
+      position: absolute;
+      bottom: 126px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      background: rgba(255, 253, 248, 0.96);
+      color: #53382c;
+      border: 1.5px solid #d9a760;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(45, 30, 23, 0.16);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+    #xmas-santa-tip.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Thẻ kiến thức Toán trực quan bay nhẹ lên từ túi quà */
+    .xmas-floating-gift {
+      position: absolute;
+      bottom: 92px;
+      width: 82px;
+      height: 58px;
+      pointer-events: none;
+      filter: drop-shadow(0 6px 12px rgba(45, 30, 23, 0.22));
+      animation: xmasGiftFloat 4.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .xmas-floating-gift.is-subtle {
+      bottom: 66px;
+      width: 60px;
+      height: 43px;
+      animation: xmasGiftFloatSubtle 3.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes xmasGiftFloat {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 14px, 0) scale(0.55) rotate(-6deg);
+      }
+      18% {
+        opacity: 1;
+        transform: translate3d(calc(var(--xmas-drift-x, 0px) * 0.25), -14px, 0) scale(1.03) rotate(3deg);
+      }
+      72% {
+        opacity: 0.96;
+        transform: translate3d(calc(var(--xmas-drift-x, 0px) * 0.8), -56px, 0) scale(0.98) rotate(-2deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(var(--xmas-drift-x, 0px), -82px, 0) scale(0.86) rotate(4deg);
+      }
+    }
+    @keyframes xmasGiftFloatSubtle {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 8px, 0) scale(0.55);
+      }
+      22% {
+        opacity: 0.65;
+        transform: translate3d(calc(var(--xmas-drift-x, 0px) * 0.3), -12px, 0) scale(0.95);
+      }
+      75% {
+        opacity: 0.55;
+        transform: translate3d(calc(var(--xmas-drift-x, 0px) * 0.8), -34px, 0) scale(0.9);
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(var(--xmas-drift-x, 0px), -48px, 0) scale(0.8);
+      }
+    }
+
+    /* Chế độ Tập trung khi học sinh đang làm bài thi: nhỏ gọn, dịu mắt, không gây nhiễu */
+    body.xmas-exam-focus #xmas-santa-walker {
+      opacity: 0.72;
+    }
+    body.xmas-exam-focus .xmas-santa-svg {
+      width: 114px;
+      height: 85px;
+    }
+    body.xmas-exam-focus #xmas-santa-tip {
+      display: none !important;
+    }
+
+    /* Đèn dây Giáng sinh lấp lánh dưới mép Header (chiều cao 0 để không đẩy bố cục) */
+    .xmas-garland-bar {
+      position: relative;
+      height: 0;
+      overflow: visible;
+      pointer-events: none;
+      z-index: 32;
+    }
+    .xmas-garland-wire {
+      position: absolute;
+      top: -1px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(241,188,122,0.2), rgba(241,188,122,0.75), rgba(241,188,122,0.2));
+    }
+    .xmas-garland-bulbs {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-around;
+      padding: 0 8px;
+    }
+    .xmas-bulb-wrap {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .xmas-bulb-cap {
+      width: 4px;
+      height: 3px;
+      background: #3b251c;
+      border-radius: 1px 1px 0 0;
+    }
+    .xmas-bulb {
+      width: 7px;
+      height: 9px;
+      border-radius: 45% 45% 55% 55%;
+      animation: xmasTwinkle 2.2s ease-in-out infinite;
+    }
+    @keyframes xmasTwinkle {
+      0%, 100% { opacity: 0.95; transform: scale(1); }
+      50% { opacity: 0.42; transform: scale(0.84); }
+    }
+
+    /* Mũ Ông già Noel mini trên logo */
+    .xmas-logo-hat {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      pointer-events: none;
+      transform: rotate(11deg);
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
+    }
+
+    /* Xe tuần lộc Ông già Noel bay lướt trên bầu trời Hero Banner */
+    .xmas-hero-sleigh {
+      position: absolute;
+      top: 26px;
+      left: -230px;
+      z-index: 15;
+      pointer-events: none;
+      opacity: 0.85;
+      filter: drop-shadow(0 0 8px rgba(241, 188, 122, 0.45));
+      animation: xmasSleighFly 26s linear infinite;
+    }
+    @keyframes xmasSleighFly {
+      0% { transform: translate3d(0, 14px, 0) rotate(-3deg); opacity: 0; }
+      6% { opacity: 0.88; }
+      50% { transform: translate3d(calc(50vw + 115px), -10px, 0) rotate(2deg); opacity: 0.9; }
+      92% { opacity: 0.85; }
+      100% { transform: translate3d(calc(100vw + 260px), 8px, 0) rotate(-2deg); opacity: 0; }
+    }
+
+    /* Dành khoảng trống chân trang để Ông già Noel đi dạo không đè chữ footer */
+    body:not(.xmas-disabled) footer {
+      padding-bottom: 86px !important;
+    }
+
+    /* Khi người dùng bấm tắt hiệu ứng Noel */
+    body.xmas-disabled .xmas-garland-bar,
+    body.xmas-disabled .xmas-hero-sleigh {
+      display: none !important;
+    }
+
+    @media (max-width: 639px) {
+      .xmas-santa-svg {
+        width: 122px;
+        height: 91px;
+      }
+      body.xmas-exam-focus .xmas-santa-svg {
+        width: 92px;
+        height: 69px;
+      }
+      #xmas-santa-tip {
+        bottom: 94px;
+        font-size: 10px;
+      }
+      .xmas-floating-gift {
+        bottom: 68px;
+        width: 66px;
+        height: 47px;
+      }
+      .xmas-garland-bulbs > .xmas-bulb-wrap:nth-child(even) {
+        display: none;
+      }
+    }
   </style>
 </head>
 <body>

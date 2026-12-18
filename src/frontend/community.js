@@ -7,25 +7,36 @@ export const ZALO_GROUP_NAME = 'Cộng đồng Toán THPT – Space X Math';
 export const HERO_SLIDE_COUNT = 3;
 export const COMMUNITY_HIGHLIGHT_COUNT = 3;
 
+import {
+  renderChristmasGarlandHtml,
+  renderSantaHatBadgeSvg,
+  renderChristmasHeroSleighHtml,
+  renderChristmasToggleBtn,
+} from './christmasTheme.js';
+
 /**
- * Huy hiệu logo hình bầu dục nguyên bản của Space X Math (SVG sắc nét, không phụ thuộc ảnh ngoài)
+ * Huy hiệu logo hình bầu dục nguyên bản của Space X Math kèm mũ Ông già Noel mùa Giáng sinh
  */
 export function renderBrandEmblemSvg(width = 104, variant = 'header') {
   const height = Math.round(width * 0.62);
+  const hatSize = Math.max(20, Math.round(width * 0.3));
   const strokeMain = variant === 'dark' ? '#b22830' : '#ffffff';
   const strokeAccent = '#f1bc7a';
   const fillBg = variant === 'dark' ? '#b22830' : '#9c1f26';
   const textFill = '#ffffff';
   return `
-    <svg width="${width}" height="${height}" viewBox="0 0 130 80" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Space X Math" class="shrink-0">
-      <ellipse cx="65" cy="40" rx="62" ry="37" fill="${fillBg}" stroke="${strokeMain}" stroke-width="2.6"/>
-      <ellipse cx="65" cy="40" rx="56.5" ry="31.5" stroke="${strokeAccent}" stroke-width="1" stroke-opacity="0.82"/>
-      <path d="M32 25C47 13 83 13 98 25" stroke="${strokeAccent}" stroke-width="1.8" stroke-linecap="round"/>
-      <circle cx="65" cy="17.5" r="2.6" fill="${strokeAccent}"/>
-      <text x="65" y="44" text-anchor="middle" font-family="'Barlow Condensed', 'Be Vietnam Pro', Arial, sans-serif" font-weight="800" font-size="20.5" fill="${textFill}" letter-spacing="1.6">SPACE X</text>
-      <line x1="28" y1="49.5" x2="102" y2="49.5" stroke="${strokeAccent}" stroke-width="0.9" stroke-opacity="0.72"/>
-      <text x="65" y="61.5" text-anchor="middle" font-family="'Be Vietnam Pro', Arial, sans-serif" font-weight="800" font-size="10.2" fill="${strokeAccent}" letter-spacing="3.2">MATH</text>
-    </svg>
+    <span class="relative inline-flex items-center shrink-0">
+      <svg width="${width}" height="${height}" viewBox="0 0 130 80" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Space X Math" class="shrink-0">
+        <ellipse cx="65" cy="40" rx="62" ry="37" fill="${fillBg}" stroke="${strokeMain}" stroke-width="2.6"/>
+        <ellipse cx="65" cy="40" rx="56.5" ry="31.5" stroke="${strokeAccent}" stroke-width="1" stroke-opacity="0.82"/>
+        <path d="M32 25C47 13 83 13 98 25" stroke="${strokeAccent}" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="65" cy="17.5" r="2.6" fill="${strokeAccent}"/>
+        <text x="65" y="44" text-anchor="middle" font-family="'Barlow Condensed', 'Be Vietnam Pro', Arial, sans-serif" font-weight="800" font-size="20.5" fill="${textFill}" letter-spacing="1.6">SPACE X</text>
+        <line x1="28" y1="49.5" x2="102" y2="49.5" stroke="${strokeAccent}" stroke-width="0.9" stroke-opacity="0.72"/>
+        <text x="65" y="61.5" text-anchor="middle" font-family="'Be Vietnam Pro', Arial, sans-serif" font-weight="800" font-size="10.2" fill="${strokeAccent}" letter-spacing="3.2">MATH</text>
+      </svg>
+      ${renderSantaHatBadgeSvg(hatSize)}
+    </span>
   `;
 }
 
@@ -60,7 +71,7 @@ export function renderFloatingZaloButton() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Tham gia nhóm Zalo Cộng đồng Space X Math"
-      class="zalo-fab fixed bottom-5 right-5 z-40 group inline-flex items-center gap-2.5 p-1.5 sm:pl-2 sm:pr-4 sm:py-1.5 rounded-full bg-[#0068FF] hover:bg-[#0052CC] text-white shadow-xl shadow-[#261710]/30 border-2 border-[#faf6f0] transition-all duration-200 hover:-translate-y-0.5"
+      class="zalo-fab fixed bottom-6 right-5 z-[45] group inline-flex items-center gap-2.5 p-1.5 sm:pl-2 sm:pr-4 sm:py-1.5 rounded-full bg-[#0068FF] hover:bg-[#0052CC] text-white shadow-xl shadow-[#261710]/30 border-2 border-[#faf6f0] transition-all duration-200 hover:-translate-y-0.5"
     >
       <span class="relative flex items-center justify-center w-9 h-9 rounded-full bg-white/15">
         <span class="zalo-pulse-ring"></span>
@@ -217,6 +228,8 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
                 </button>
               </form>
 
+              ${renderChristmasToggleBtn('landing')}
+
               <a
                 href="${ZALO_GROUP_URL}"
                 target="_blank"
@@ -272,6 +285,14 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
           <!-- Nút hành động Mobile / Tablet -->
           <div class="flex lg:hidden items-center gap-1.5 shrink-0">
             <button
+              type="button"
+              onclick="window.SpaceXApp.toggleChristmasTheme()"
+              title="Bật/tắt hiệu ứng Giáng sinh"
+              class="w-8 h-8 rounded-[3px] bg-white/15 text-[#fde68a] border border-[#f1bc7a]/40 text-xs flex items-center justify-center"
+            >
+              ❄️
+            </button>
+            <button
               onclick="window.SpaceXApp.navigate('#/login')"
               class="px-2.5 py-1.5 rounded-[3px] border border-white/50 text-white text-[11px] font-bold whitespace-nowrap"
             >
@@ -311,23 +332,25 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
             </a>
           </div>
         </div>
+        ${renderChristmasGarlandHtml()}
       </header>
 
-      <!-- 2. HERO BANNER TRƯỢT TRÀN VIỀN (3 SLIDE) -->
-      <section class="relative w-full overflow-hidden bg-[#6b1118]" aria-label="Banner nổi bật">
+      <!-- 2. HERO BANNER TRƯỢT TRÀN VIỀN MÙA GIÁNG SINH (3 SLIDE) -->
+      <section class="relative w-full overflow-hidden bg-[#101c33]" aria-label="Banner nổi bật">
+        ${renderChristmasHeroSleighHtml()}
         <div class="relative min-h-[450px] sm:min-h-[500px] lg:min-h-[540px]">
-          <!-- Slide 0: Chính - Đỏ đô & Vàng đồng -->
+          <!-- Slide 0: Làng gỗ Bắc Âu mùa Giáng sinh -->
           <div
             data-hero-slide="0"
-            class="hl-hero-slide is-active min-h-[450px] sm:min-h-[500px] lg:min-h-[540px] flex items-center bg-cover bg-[position:78%_center] sm:bg-right"
-            style="background-image: url('/assets/hero-math.jpg');"
+            class="hl-hero-slide is-active min-h-[450px] sm:min-h-[500px] lg:min-h-[540px] flex items-center bg-cover bg-[position:74%_center] sm:bg-right"
+            style="background-image: url('/assets/xmas-hero-nordic.jpg');"
           >
-            <div class="absolute inset-0 bg-gradient-to-r from-[#4d090f]/95 via-[#610d14]/90 to-[#4d090f]/86 md:from-[#5a0d13]/95 md:via-[#84161f]/62 md:to-[#5a0d13]/15"></div>
+            <div class="absolute inset-0 bg-gradient-to-r from-[#23070b]/94 via-[#4a0e16]/82 to-[#0e1b33]/42 md:from-[#2c080d]/94 md:via-[#5a121a]/62 md:to-[#0e1b33]/12"></div>
             <div class="relative z-10 max-w-6xl mx-auto w-full px-5 sm:px-8 lg:px-10 py-12 sm:py-16">
               <div class="max-w-xl">
-                <div class="inline-flex items-center gap-2 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.2em] text-[#f1bc7a] mb-3">
-                  <span class="w-7 h-[2px] bg-[#f1bc7a]"></span>
-                  <span>Miễn phí 100% · Toán 11 & 12 THPT</span>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#b22830]/75 border border-[#f1bc7a]/55 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.14em] text-[#fde68a] mb-3 backdrop-blur-xs">
+                  <span>🎄</span>
+                  <span>Mùa Giáng sinh 2026 · Miễn phí 100% Toán 11 & 12</span>
                 </div>
                 <h1 class="font-display text-5xl sm:text-6xl lg:text-[74px] font-extrabold uppercase leading-[1.08] tracking-wide text-white drop-shadow-sm">
                   Chinh phục<br />
@@ -381,13 +404,13 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
             </div>
           </div>
 
-          <!-- Slide 1: Chuẩn 3 dạng thức Bộ GD&ĐT -->
+          <!-- Slide 1: Rừng thông tuyết rơi & Chuẩn 3 dạng thức Bộ GD&ĐT -->
           <div
             data-hero-slide="1"
-            class="hl-hero-slide min-h-[450px] sm:min-h-[500px] lg:min-h-[540px] flex items-center bg-cover bg-[position:78%_center] sm:bg-right"
-            style="background-image: url('/assets/band-hk1.jpg');"
+            class="hl-hero-slide min-h-[450px] sm:min-h-[500px] lg:min-h-[540px] flex items-center bg-cover bg-[position:74%_center] sm:bg-right"
+            style="background-image: url('/assets/xmas-hero-village.jpg');"
           >
-            <div class="absolute inset-0 bg-gradient-to-r from-[#1a0f0a]/96 via-[#26160f]/90 to-[#1a0f0a]/72 md:via-[#26160f]/68 md:to-[#1a0f0a]/25"></div>
+            <div class="absolute inset-0 bg-gradient-to-r from-[#0b162a]/94 via-[#12223d]/82 to-[#0b162a]/35 md:via-[#12223d]/62 md:to-[#0b162a]/12"></div>
             <div class="relative z-10 max-w-6xl mx-auto w-full px-5 sm:px-8 lg:px-10 py-12 sm:py-16">
               <div class="max-w-xl">
                 <div class="inline-flex items-center gap-2 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.2em] text-[#f1bc7a] mb-3">
@@ -417,13 +440,13 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
             </div>
           </div>
 
-          <!-- Slide 2: Cộng đồng Zalo -->
+          <!-- Slide 2: Thung lũng tuyết hoàng hôn & Cộng đồng Zalo -->
           <div
             data-hero-slide="2"
             class="hl-hero-slide min-h-[450px] sm:min-h-[500px] lg:min-h-[540px] flex items-center bg-cover bg-center"
-            style="background-image: url('/assets/community-study.jpg');"
+            style="background-image: url('/assets/xmas-hero-alpine.jpg');"
           >
-            <div class="absolute inset-0 bg-gradient-to-r from-[#24130d]/96 via-[#3f1c16]/88 to-[#24130d]/72 md:to-[#24130d]/45"></div>
+            <div class="absolute inset-0 bg-gradient-to-r from-[#1f1024]/93 via-[#2f1629]/80 to-[#1a132c]/45 md:to-[#1a132c]/20"></div>
             <div class="relative z-10 max-w-6xl mx-auto w-full px-5 sm:px-8 lg:px-10 py-12 sm:py-16">
               <div class="max-w-xl">
                 <div class="inline-flex items-center gap-2 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.2em] text-[#f1bc7a] mb-3">
@@ -654,6 +677,8 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
             </div>
 
             <div class="mt-5 flex flex-wrap items-center gap-4">
+              ${renderChristmasToggleBtn('landing')}
+
               <a
                 href="${ZALO_GROUP_URL}"
                 target="_blank"
@@ -753,6 +778,8 @@ export function renderPublicLandingPage(stats = null, curriculum = null) {
                 ${renderZaloIconSvg(18, 'badge')}
                 <span class="truncate">${ZALO_GROUP_NAME}</span>
               </div>
+              ${renderChristmasToggleBtn('landing')}
+
               <a
                 href="${ZALO_GROUP_URL}"
                 target="_blank"

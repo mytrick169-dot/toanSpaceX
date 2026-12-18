@@ -36,6 +36,13 @@ import {
   renderAdminLiveOverviewView,
   renderAdminLiveStudentMirrorView,
 } from './adminLiveViews.js';
+import {
+  initChristmasTheme,
+  setChristmasRouteContext,
+  toggleChristmasTheme,
+  renderChristmasGarlandHtml,
+  renderChristmasToggleBtn,
+} from './christmasTheme.js';
 
 const AppState = {
   token: localStorage.getItem('spacex_math_token') || '',
@@ -472,14 +479,15 @@ function renderForgotPasswordPage() {
   const lastUsername = (localStorage.getItem('spacex_last_username') || '').replace(/"/g, '&quot;');
 
   appRoot.innerHTML = `
-    <div class="min-h-screen bg-[#faf6f0] flex flex-col">
+    <div class="min-h-screen bg-gradient-to-b from-[#edf3fb] via-[#faf6f0] to-[#f4ebe0] flex flex-col">
       <div class="h-2 bg-[#b22830] border-b border-[#f1bc7a]/60"></div>
-      <div class="flex-1 flex flex-col justify-center py-10 px-4">
+      <div class="flex-1 flex flex-col justify-center py-10 px-4 pb-20">
       <div class="max-w-md w-full mx-auto">
-        <div class="mb-4">
+        <div class="mb-4 flex items-center justify-between gap-2">
           <button type="button" onclick="window.SpaceXApp.navigate('#/')" class="text-xs font-bold text-[#6c584c] hover:text-[#b22830] transition inline-flex items-center gap-1">
             ← Về trang chủ Space X Math
           </button>
+          <span class="text-[11px] font-bold text-[#8f1d24] bg-white/85 px-2.5 py-0.5 rounded-full border border-[#e6c9be]">🎄 Giáng sinh 2026</span>
         </div>
         <div class="text-center mb-6">
           <div class="inline-flex items-center justify-center mb-3 cursor-pointer" onclick="window.SpaceXApp.navigate('#/')">
@@ -605,14 +613,15 @@ function renderAuthPage(mode = 'login') {
   const lastUsername = localStorage.getItem('spacex_last_username') || '';
 
   appRoot.innerHTML = `
-    <div class="min-h-screen bg-[#faf6f0] flex flex-col">
+    <div class="min-h-screen bg-gradient-to-b from-[#edf3fb] via-[#faf6f0] to-[#f4ebe0] flex flex-col">
       <div class="h-2 bg-[#b22830] border-b border-[#f1bc7a]/60"></div>
-      <div class="flex-1 flex flex-col justify-center py-10 px-4">
+      <div class="flex-1 flex flex-col justify-center py-10 px-4 pb-20">
       <div class="max-w-md w-full mx-auto">
-        <div class="mb-4">
+        <div class="mb-4 flex items-center justify-between gap-2">
           <button type="button" onclick="window.SpaceXApp.navigate('#/')" class="text-xs font-bold text-[#6c584c] hover:text-[#b22830] transition inline-flex items-center gap-1">
             ← Về trang chủ Space X Math
           </button>
+          <span class="text-[11px] font-bold text-[#8f1d24] bg-white/85 px-2.5 py-0.5 rounded-full border border-[#e6c9be]">🎄 Giáng sinh 2026</span>
         </div>
         <div class="text-center mb-6 cursor-pointer" onclick="window.SpaceXApp.navigate('#/')">
           <div class="inline-flex items-center justify-center mb-2.5">
@@ -892,6 +901,7 @@ function renderAppShell(contentHtml, activeRoute = '') {
                      <span class="hidden md:inline">Nhóm Zalo</span>
                    </a>`
             }
+            ${renderChristmasToggleBtn('header')}
             <button onclick="window.SpaceXApp.openProfileModal()" class="btn bg-white/15 hover:bg-white/25 text-white border border-white/30 text-xs">
               🔑 Tài khoản
             </button>
@@ -923,6 +933,7 @@ function renderAppShell(contentHtml, activeRoute = '') {
               .join('')}
           </div>
         </div>
+        ${renderChristmasGarlandHtml()}
       </header>
 
       <!-- Main View Content -->
@@ -966,6 +977,7 @@ async function handleRouteChange() {
   stopHeroSlider();
   stopAdminLivePolling();
   const rawHash = window.location.hash || '';
+  setChristmasRouteContext(rawHash);
   if (!rawHash.startsWith('#/student/exam-take/')) {
     AppState.activeExamTake = null;
   }
@@ -3986,6 +3998,15 @@ Quy tắc bắt buộc:
     }
   },
 
+  toggleChristmasTheme() {
+    const enabled = toggleChristmasTheme();
+    showToast(
+      enabled
+        ? '🎄 Đã bật hiệu ứng Giáng sinh & Ông già Noel kiến thức Toán!'
+        : 'Đã tắt hiệu ứng Giáng sinh — chế độ học tối giản.'
+    );
+  },
+
   // ---------------- CHẾ ĐỘ XEM TRỰC TIẾP 1-1 (ADMIN) ----------------
   setAdminLiveFilter(filterKey) {
     AppState.liveUiState.filter = filterKey || 'ALL';
@@ -4117,6 +4138,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 window.addEventListener('DOMContentLoaded', () => {
+  initChristmasTheme();
   startHeartbeatInterval();
   handleRouteChange();
 });
