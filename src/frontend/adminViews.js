@@ -17,7 +17,10 @@ export function renderAdminDashboardView(data) {
             Tổng quan hoạt động giảng dạy, luyện thi Toán THPT và xử lý đề thi bằng AI trên toàn hệ thống.
           </p>
         </div>
-        <div class="flex items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="window.SpaceXApp.navigate('#/admin/live')" class="btn bg-[#b22830] hover:bg-[#8f1d24] text-white font-bold shadow-sm">
+            🔴 Xem trực tiếp 1-1
+          </button>
           <button onclick="window.SpaceXApp.navigate('#/admin/pdf-upload')" class="btn btn-primary">
             ✨ Upload PDF & Tạo đề bằng AI
           </button>
@@ -253,6 +256,9 @@ export function renderAdminStudentsView(students = [], filters = {}) {
           </p>
         </div>
         <div class="flex flex-wrap gap-2">
+          <button onclick="window.SpaceXApp.navigate('#/admin/live')" class="btn bg-[#b22830] hover:bg-[#8f1d24] text-white shadow-sm flex items-center gap-1.5 font-bold">
+            🔴 Phòng Xem trực tiếp 1-1
+          </button>
           <button onclick="window.SpaceXApp.openVipCodesModal()" class="btn bg-amber-500 hover:bg-amber-600 text-white shadow-sm flex items-center gap-1.5">
             🔑 Kho Mã VIP Khôi phục Mật khẩu
           </button>
@@ -426,7 +432,17 @@ export function renderAdminStudentsView(students = [], filters = {}) {
                   <td class="p-3.5">
                     <div>
                       ${
-                        s.isOnline
+                        s.isTakingExam
+                          ? `
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-[#8f1d24] border border-red-300 shadow-xs">
+                          <span class="relative flex h-2 w-2">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-2 w-2 bg-[#b22830]"></span>
+                          </span>
+                          Đang làm bài
+                        </span>
+                      `
+                          : s.isOnline
                           ? `
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-xs">
                           <span class="relative flex h-2 w-2">
@@ -443,10 +459,20 @@ export function renderAdminStudentsView(students = [], filters = {}) {
                         </span>
                       `
                       }
+                      ${
+                        s.isOnline && s.tabVisible === false
+                          ? `<span class="ml-1 badge bg-amber-100 text-amber-800 border border-amber-300 text-[10px]">⚠️ Rời tab</span>`
+                          : ''
+                      }
                       <span class="ml-1 badge ${s.status === 'ACTIVE' ? 'badge-success' : 'badge-danger'} text-[10px]">
                         ${s.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}
                       </span>
                     </div>
+                    ${
+                      (s.isOnline || s.hasInProgressAttempt) && s.routeLabel
+                        ? `<div class="text-[11px] font-semibold text-[#53382c] mt-1 max-w-[230px] truncate" title="${escapeHtml(s.routeLabel)}">📍 ${escapeHtml(s.routeLabel)}</div>`
+                        : ''
+                    }
                     <div class="text-[11px] text-slate-500 mt-1">
                       🕒 Vào: <strong class="text-slate-700">${formatVnDateTime(s.last_login_at)}</strong>
                     </div>
@@ -481,13 +507,21 @@ export function renderAdminStudentsView(students = [], filters = {}) {
                   </td>
 
                   <!-- Thao tác Quản trị & Giám sát -->
-                  <td class="p-3.5 text-right space-x-1 whitespace-nowrap">
+                  <td class="p-3.5 text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1">
+                    <button
+                      onclick="window.SpaceXApp.navigate('#/admin/live/${s.id}')"
+                      class="btn bg-[#b22830] hover:bg-[#8f1d24] text-white text-xs px-2.5 py-1.5 shadow-sm font-bold"
+                      title="Xem trực tiếp 1-1 màn hình học sinh (chế độ chỉ xem)"
+                    >
+                      👁️ Xem 1-1
+                    </button>
                     <button
                       onclick="window.SpaceXApp.viewStudentDetailModal(${s.id})"
-                      class="btn bg-blue-600 hover:bg-blue-700 text-white text-xs px-2.5 py-1.5 shadow-sm"
+                      class="btn bg-blue-600 hover:bg-blue-700 text-white text-xs px-2 py-1.5 shadow-sm"
                       title="Xem toàn bộ nhật ký phiên login, thời gian học, các đề đã làm"
                     >
-                      🔍 Giám sát & Hồ sơ
+                      🔍 Hồ sơ
                     </button>
                     <button
                       onclick="window.SpaceXApp.openResetStudentPasswordModal(${s.id}, '${escapeHtml(s.username)}', '${escapeHtml(s.full_name)}')"
@@ -514,6 +548,7 @@ export function renderAdminStudentsView(students = [], filters = {}) {
                     >
                       🗑️
                     </button>
+                    </div>
                   </td>
                 </tr>
               `;

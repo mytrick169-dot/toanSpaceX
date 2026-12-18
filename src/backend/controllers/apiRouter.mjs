@@ -65,6 +65,15 @@ import {
   updateVipCode,
   deleteVipCode,
 } from '../services/vipCodeService.mjs';
+import {
+  recordStudentPresence,
+  touchStudentPresenceFromSave,
+  clearStudentPresence,
+  computeStudentLiveState,
+  buildStudentDashboardPayload,
+  buildAdminLiveOverview,
+  buildAdminLiveStudentDetail,
+} from '../services/presenceService.mjs';
 
 /**
  * Đọc JSON body từ HTTP Request (Hỗ trợ payload lớn lên tới 60MB cho upload PDF base64)
@@ -331,6 +340,7 @@ export async function handleApiRequest(req, res, urlObj) {
     if (pathname === '/api/auth/logout' && method === 'POST') {
       const auth = authenticateRequest(req);
       if (auth) {
+        clearStudentPresence(auth.id);
         logoutUser(auth.id, {
           ip: (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(),
         });
@@ -340,9 +350,14 @@ export async function handleApiRequest(req, res, urlObj) {
 
     if (pathname === '/api/user/heartbeat' && method === 'POST') {
       const auth = authenticateRequest(req);
+      const body = await readJsonBody(req).catch(() => ({}));
       let refreshedToken = null;
       if (auth) {
-        recordHeartbeat(auth.id);
+        const tabVisible = body && typeof body.tabVisible === 'boolean' ? body.tabVisible : true;
+        if (auth.role === 'STUDENT') {
+          recordStudentPresence(auth.id, body);
+        }
+        recordHeartbeat(auth.id, { tabVisible });
         refreshedToken = maybeRefreshJwt(extractBearerToken(req), auth);
       }
       return sendJson(res, 200, { ok: true, refreshedToken });
@@ -680,6 +695,26 @@ export async function handleApiRequest(req, res, urlObj) {
     }
 
     // ========================================================================
+    // 4B. THEO DÕI TRỰC TIẾP 1-1 (/api/admin/live & /api/admin/live/:studentId)
+    // ========================================================================
+    if (pathname === '/api/admin/live' && method === 'GET') {
+      requireAdmin(req);
+      return sendJson(res, 200, buildAdminLiveOverview(db));
+    }
+
+    const adminLiveStudentMatch = pathname.match(/^\/api\/admin\/live\/(\d+)$/);
+    if (adminLiveStudentMatch && method === 'GET') {
+      requireAdmin(req);
+      const studentId = Number(adminLiveStudentMatch[1]);
+      const requestedAttemptId = urlObj.searchParams.get('attemptId');
+      const detail = buildAdminLiveStudentDetail(db, studentId, requestedAttemptId);
+      if (!detail) {
+        return sendJson(res, 404, { error: 'Không tìm thấy học sinh.' });
+      }
+      return sendJson(res, 200, detail);
+    }
+
+    // ========================================================================
     // 5. QUẢN LÝ HỌC SINH (/api/admin/students/*)
     // ========================================================================
     if (pathname === '/api/admin/students' && method === 'GET') {
@@ -709,8 +744,7 @@ export async function handleApiRequest(req, res, urlObj) {
       const today = new Date().toISOString().slice(0, 10);
 
       const enrichedStudents = rows.map((s) => {
-        const lastSeenMs = s.last_seen_at ? new Date(s.last_seen_at).getTime() : 0;
-        const isOnline = lastSeenMs > 0 && now - lastSeenMs < 4 * 60 * 1000;
+        const live = computeStudentLiveState(db, s, now);
 
         const actRow = db
           .prepare('SELECT online_seconds_today FROM learning_activities WHERE user_id = ? AND activity_date = ?')
@@ -719,7 +753,15 @@ export async function handleApiRequest(req, res, urlObj) {
 
         return {
           ...s,
-          isOnline,
+          isOnline: live.isOnline,
+          isTakingExam: live.isTakingExam,
+          hasInProgressAttempt: live.hasInProgressAttempt,
+          tabVisible: live.tabVisible,
+          routeLabel: live.routeLabel,
+          activeAttemptId: live.activeAttempt?.attemptId || null,
+          activeExamTitle: live.activeAttempt?.examTitle || '',
+          activeQuestionNumber: live.activeAttempt?.questionNumber || null,
+          activeTotalQuestions: live.activeAttempt?.totalQuestions || 0,
           todayOnlineMinutes: Math.round(todayOnlineSeconds / 60),
           totalOnlineMinutes: Math.round((s.total_online_seconds || 0) / 60),
         };
@@ -1775,78 +1817,7 @@ export async function handleApiRequest(req, res, urlObj) {
     // ========================================================================
     if (pathname === '/api/student/dashboard' && method === 'GET') {
       const user = requireAuth(req);
-      const statsRow = db
-        .prepare(
-          `SELECT COUNT(id) as total_submissions,
-                  COUNT(DISTINCT exam_id) as completed_exams,
-                  COALESCE(ROUND(AVG(total_score), 2), 0) as average_score,
-                  COALESCE(ROUND(MAX(total_score), 2), 0) as highest_score
-           FROM exam_attempts
-           WHERE user_id = ? AND status IN ('SUBMITTED', 'AUTO_SUBMITTED')`
-        )
-        .get(user.id);
-
-      const contributionGraph = getStudentContributionGraph(user.id);
-      const leaderboard = getLeaderboardData({ periodType: 'ALL_TIME', viewerRole: user.role });
-
-      // Những bài tập mới nhất
-      const allPublishedExams = db
-        .prepare(
-          `SELECT e.*,
-                  s.name as subject_name,
-                  c.name as chapter_name,
-                  l.name as lesson_name,
-                  p.file_name as pdf_file_name,
-                  (SELECT COUNT(*) FROM questions q WHERE q.exam_id = e.id) as question_count
-           FROM exams e
-           LEFT JOIN subjects s ON e.subject_id = s.id
-           LEFT JOIN chapters c ON e.chapter_id = c.id
-           LEFT JOIN lessons l ON e.lesson_id = l.id
-           LEFT JOIN pdf_documents p ON e.pdf_document_id = p.id
-           WHERE e.status = 'PUBLISHED'
-           ORDER BY e.id DESC`
-        )
-        .all();
-
-      const studentAttempts = db
-        .prepare('SELECT exam_id, status, total_score FROM exam_attempts WHERE user_id = ?')
-        .all(user.id);
-
-      const enrichedExams = allPublishedExams.map((e) => {
-        const myAtts = studentAttempts.filter((a) => a.exam_id === e.id);
-        const completedAtts = myAtts.filter((a) => a.status === 'SUBMITTED' || a.status === 'AUTO_SUBMITTED');
-        const inProgressAtt = myAtts.find((a) => a.status === 'IN_PROGRESS');
-        return {
-          ...e,
-          myAttemptCount: completedAtts.length,
-          myBestScore:
-            completedAtts.length > 0 ? Math.max(...completedAtts.map((a) => Number(a.total_score))) : null,
-          completionStatus: inProgressAtt
-            ? 'IN_PROGRESS'
-            : completedAtts.length > 0
-              ? 'COMPLETED'
-              : 'NOT_STARTED',
-        };
-      });
-
-      const latestExams = enrichedExams.slice(0, 6);
-      const unfinishedExams = enrichedExams.filter((e) => e.completionStatus !== 'COMPLETED').slice(0, 6);
-
-      return sendJson(res, 200, {
-        user,
-        stats: {
-          completedExamsCount: statsRow.completed_exams,
-          totalSubmissions: statsRow.total_submissions,
-          averageScore: statsRow.average_score,
-          highestScore: statsRow.highest_score,
-          streakDays: contributionGraph.summary.currentStreak,
-          bestStreakDays: contributionGraph.summary.bestStreak,
-        },
-        contributionGraph,
-        latestExams,
-        unfinishedExams,
-        leaderboard: leaderboard.entries.slice(0, 5),
-      });
+      return sendJson(res, 200, buildStudentDashboardPayload(db, user));
     }
 
     if (pathname === '/api/student/exams' && method === 'GET') {
@@ -1938,6 +1909,9 @@ export async function handleApiRequest(req, res, urlObj) {
         userId: user.id,
         answers: body.answers,
       });
+      if (user.role === 'STUDENT' && !resData.expiredOrSubmitted) {
+        touchStudentPresenceFromSave(user.id, attemptId);
+      }
       const refreshedToken = maybeRefreshJwt(extractBearerToken(req), user);
       return sendJson(res, 200, { ...resData, refreshedToken });
     }

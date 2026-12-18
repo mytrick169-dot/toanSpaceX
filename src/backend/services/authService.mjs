@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { ENV } from '../config/env.mjs';
 import { getDb } from '../db/database.mjs';
+import { parseUtcDateMs, clearStudentPresence } from './presenceService.mjs';
 
 /**
  * Băm mật khẩu an toàn sử dụng thuật toán Scrypt (tương đương Argon2/Bcrypt về độ an toàn chống brute-force)
@@ -241,50 +242,84 @@ export function logoutUser(userId, clientMeta = {}) {
     `).run(userId, clientMeta.ip || '');
   } catch (err) {
     console.warn('[Logout Audit Log Warning]:', err.message);
+  } finally {
+    lastHeartbeatWriteMs.delete(Number(userId));
+    clearStudentPresence(userId);
   }
 }
 
+const lastHeartbeatWriteMs = new Map();
+const HEARTBEAT_MIN_DB_INTERVAL_MS = 8000;
+const HEARTBEAT_MAX_DELTA_SECONDS = 90;
+
 /**
- * Ghi nhận tín hiệu nhịp tim (Heartbeat) định kỳ 60s để tính thời lượng online chính xác
+ * Ghi nhận tín hiệu nhịp tim (Heartbeat) theo thời gian thực trôi qua
+ * (tránh cộng dồn sai khi học sinh chuyển câu nhanh hoặc gọi heartbeat mỗi 10s lúc làm bài)
  */
-export function recordHeartbeat(userId) {
+export function recordHeartbeat(userId, options = {}) {
   const db = getDb();
-  if (!userId) return;
+  const uid = Number(userId);
+  if (!uid) return;
   try {
-    const today = new Date().toISOString().slice(0, 10);
+    const nowMs = Date.now();
+    const tabVisible = options?.tabVisible !== false;
+    const prevMemMs = lastHeartbeatWriteMs.get(uid) || 0;
+
+    if (prevMemMs > 0 && nowMs - prevMemMs < HEARTBEAT_MIN_DB_INTERVAL_MS) {
+      return;
+    }
+
+    let prevMs = prevMemMs;
+    if (!prevMs) {
+      const row = db.prepare('SELECT last_seen_at FROM users WHERE id = ?').get(uid);
+      prevMs = parseUtcDateMs(row?.last_seen_at);
+    }
+
+    let deltaSec = 0;
+    if (tabVisible && prevMs > 0) {
+      const elapsedSec = Math.round((nowMs - prevMs) / 1000);
+      if (elapsedSec >= 1 && elapsedSec <= 180) {
+        deltaSec = Math.min(HEARTBEAT_MAX_DELTA_SECONDS, elapsedSec);
+      }
+    }
+
+    lastHeartbeatWriteMs.set(uid, nowMs);
+    const today = new Date(nowMs).toISOString().slice(0, 10);
 
     // 1. Cập nhật bảng users
     db.prepare(`
       UPDATE users
       SET last_seen_at = datetime('now'),
-          total_online_seconds = COALESCE(total_online_seconds, 0) + 60,
+          total_online_seconds = COALESCE(total_online_seconds, 0) + ?,
           updated_at = datetime('now')
       WHERE id = ?
-    `).run(userId);
+    `).run(deltaSec, uid);
 
     // 2. Cập nhật bảng learning_activities của ngày hôm nay
-    db.prepare(`
-      INSERT INTO learning_activities (user_id, activity_date, online_seconds_today)
-      VALUES (?, ?, 60)
-      ON CONFLICT(user_id, activity_date)
-      DO UPDATE SET online_seconds_today = COALESCE(online_seconds_today, 0) + 60,
-                    updated_at = datetime('now')
-    `).run(userId, today);
+    if (deltaSec > 0) {
+      db.prepare(`
+        INSERT INTO learning_activities (user_id, activity_date, online_seconds_today)
+        VALUES (?, ?, ?)
+        ON CONFLICT(user_id, activity_date)
+        DO UPDATE SET online_seconds_today = COALESCE(online_seconds_today, 0) + ?,
+                      updated_at = datetime('now')
+      `).run(uid, today, deltaSec, deltaSec);
+    }
 
     // 3. Cập nhật phiên đăng nhập gần nhất
     const lastSession = db.prepare(`
-      SELECT id, login_at, duration_seconds FROM user_login_logs
+      SELECT id FROM user_login_logs
       WHERE user_id = ? AND logout_at IS NULL
       ORDER BY id DESC LIMIT 1
-    `).get(userId);
+    `).get(uid);
 
     if (lastSession) {
       db.prepare(`
         UPDATE user_login_logs
         SET last_active_at = datetime('now'),
-            duration_seconds = COALESCE(duration_seconds, 0) + 60
+            duration_seconds = COALESCE(duration_seconds, 0) + ?
         WHERE id = ?
-      `).run(lastSession.id);
+      `).run(deltaSec, lastSession.id);
     }
   } catch (err) {
     console.warn('[Heartbeat Log Warning]:', err.message);

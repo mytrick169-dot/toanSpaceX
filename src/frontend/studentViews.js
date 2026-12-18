@@ -802,7 +802,7 @@ export function renderStudentExamTakeView(takeState, currentQuestionIdx = 0) {
               >
                 ← Câu trước
               </button>
-              <span class="text-xs text-slate-400">Hệ thống tự động lưu đáp án theo thời gian thực</span>
+              <span class="text-xs text-slate-400">Hệ thống tự động lưu & đồng bộ bài làm với giáo viên theo thời gian thực</span>
               ${
                 safeIdx < totalQ - 1
                   ? `<button onclick="window.SpaceXApp.switchExamQuestion(${safeIdx + 1})" class="btn btn-primary">

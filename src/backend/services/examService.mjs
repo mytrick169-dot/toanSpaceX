@@ -581,6 +581,11 @@ export function saveStudentAnswerDraft({ attemptId, userId, answers = [] }) {
       is_flagged = excluded.is_flagged,
       is_answered = excluded.is_answered,
       updated_at = datetime('now')
+    WHERE student_answers.selected_option IS NOT excluded.selected_option
+       OR student_answers.tf_answers IS NOT excluded.tf_answers
+       OR student_answers.short_answer IS NOT excluded.short_answer
+       OR student_answers.is_flagged IS NOT excluded.is_flagged
+       OR student_answers.is_answered IS NOT excluded.is_answered
   `);
 
   for (const item of answers) {

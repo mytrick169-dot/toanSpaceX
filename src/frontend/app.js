@@ -32,6 +32,10 @@ import {
   renderAdminQuestionsView,
   renderAdminStatisticsView,
 } from './adminViews.js';
+import {
+  renderAdminLiveOverviewView,
+  renderAdminLiveStudentMirrorView,
+} from './adminLiveViews.js';
 
 const AppState = {
   token: localStorage.getItem('spacex_math_token') || '',
@@ -47,6 +51,27 @@ const AppState = {
   selectedPdfName: '',
   currentAdminExamDetail: null,
   allExamsCache: [],
+  livePollingInterval: null,
+  livePresenceTimer: null,
+  shortAnswerSaveTimer: null,
+  lastHeartbeatSentMs: 0,
+  liveFetchSeq: 0,
+  liveMode: null,
+  liveStudentId: null,
+  liveOverviewData: null,
+  liveStudentData: null,
+  liveUiState: {
+    tab: 'live',
+    filter: 'ALL',
+    search: '',
+    paused: false,
+    showAnswers: true,
+    followStudent: true,
+    viewMode: 'single',
+    selectedQIdx: 0,
+    selectedAttemptId: null,
+    explanationOpen: false,
+  },
 };
 
 function escapeHtml(str) {
@@ -161,6 +186,133 @@ function stopHeroSlider() {
   }
 }
 
+function stopAdminLivePolling() {
+  if (AppState.livePollingInterval) {
+    clearInterval(AppState.livePollingInterval);
+    AppState.livePollingInterval = null;
+  }
+  AppState.liveMode = null;
+  AppState.liveStudentId = null;
+}
+
+function renderAdminLiveRoot({ force = false, preserveDetails = true } = {}) {
+  const root = document.getElementById('admin-live-root');
+  if (!root || !AppState.liveMode) return;
+
+  const activeEl = document.activeElement;
+  // Không thay DOM giữa chừng khi giáo viên đang mở dropdown chọn bài làm (trừ khi thao tác trực tiếp)
+  if (!force && activeEl && root.contains(activeEl) && activeEl.tagName === 'SELECT') {
+    return;
+  }
+
+  let savedSearchSel = null;
+  if (activeEl && activeEl.id === 'admin-live-search') {
+    savedSearchSel = {
+      start: activeEl.selectionStart ?? activeEl.value.length,
+      end: activeEl.selectionEnd ?? activeEl.value.length,
+    };
+  }
+
+  const prevDetails = root.querySelector('details');
+  if (preserveDetails && prevDetails) {
+    AppState.liveUiState.explanationOpen = Boolean(prevDetails.open);
+  }
+
+  if (AppState.liveMode === 'overview' && AppState.liveOverviewData) {
+    root.innerHTML = renderAdminLiveOverviewView(AppState.liveOverviewData, AppState.liveUiState);
+  } else if (AppState.liveMode === 'student' && AppState.liveStudentData) {
+    root.innerHTML = renderAdminLiveStudentMirrorView(AppState.liveStudentData, AppState.liveUiState);
+  }
+
+  if (savedSearchSel) {
+    const newSearch = document.getElementById('admin-live-search');
+    if (newSearch) {
+      newSearch.focus({ preventScroll: true });
+      try {
+        newSearch.setSelectionRange(savedSearchSel.start, savedSearchSel.end);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  if (AppState.liveUiState.explanationOpen) {
+    const newDetails = root.querySelector('details');
+    if (newDetails) newDetails.open = true;
+  }
+}
+
+async function fetchAdminLiveOverview({ silent = true, forceRender = false } = {}) {
+  const seq = ++AppState.liveFetchSeq;
+  try {
+    const data = await apiFetch('/api/admin/live');
+    if (seq !== AppState.liveFetchSeq || AppState.liveMode !== 'overview') return;
+    AppState.liveOverviewData = data;
+    renderAdminLiveRoot({ force: forceRender, preserveDetails });
+  } catch (err) {
+    if (!silent) showToast(err.message, 'error');
+  }
+}
+
+async function fetchAdminLiveStudent(studentId, { silent = true, forceRender = false, preserveDetails = true } = {}) {
+  const sid = Number(studentId);
+  if (!sid) return;
+  const seq = ++AppState.liveFetchSeq;
+  try {
+    const reqAtt = AppState.liveUiState.selectedAttemptId;
+    const qs = reqAtt ? `?attemptId=${encodeURIComponent(reqAtt)}` : '';
+    const data = await apiFetch(`/api/admin/live/${sid}${qs}`);
+    if (seq !== AppState.liveFetchSeq || AppState.liveMode !== 'student' || Number(AppState.liveStudentId) !== sid) {
+      return;
+    }
+    AppState.liveStudentData = data;
+
+    // Tự động bám theo câu học sinh đang xem nếu đang xem đúng lượt thi live của học sinh
+    const actAtt = data.activeAttempt;
+    if (actAtt && actAtt.questions?.length) {
+      const isLiveSame =
+        actAtt.attempt.status === 'IN_PROGRESS' &&
+        data.student.isTakingExam &&
+        Number(data.student.liveAttemptId) === Number(actAtt.attempt.id);
+      if (AppState.liveUiState.followStudent && isLiveSame && Number.isInteger(data.student.liveQuestionIndex)) {
+        const nextIdx = Math.max(
+          0,
+          Math.min(data.student.liveQuestionIndex, actAtt.questions.length - 1)
+        );
+        if (nextIdx !== AppState.liveUiState.selectedQIdx) {
+          AppState.liveUiState.selectedQIdx = nextIdx;
+          AppState.liveUiState.explanationOpen = false;
+          preserveDetails = false;
+        }
+      } else {
+        AppState.liveUiState.selectedQIdx = Math.max(
+          0,
+          Math.min(AppState.liveUiState.selectedQIdx || 0, actAtt.questions.length - 1)
+        );
+      }
+    }
+
+    renderAdminLiveRoot({ force: forceRender, preserveDetails });
+  } catch (err) {
+    if (!silent) showToast(err.message, 'error');
+  }
+}
+
+function startAdminLivePolling(mode, studentId = null) {
+  stopAdminLivePolling();
+  AppState.liveMode = mode;
+  AppState.liveStudentId = studentId ? Number(studentId) : null;
+  AppState.livePollingInterval = setInterval(() => {
+    if (AppState.liveUiState.paused) return;
+    if (document.visibilityState === 'hidden') return;
+    if (AppState.liveMode === 'overview') {
+      fetchAdminLiveOverview({ silent: true });
+    } else if (AppState.liveMode === 'student' && AppState.liveStudentId) {
+      fetchAdminLiveStudent(AppState.liveStudentId, { silent: true });
+    }
+  }, 3000);
+}
+
 function applyHeroSlideDom(idx) {
   const safeIdx = ((idx % HERO_SLIDE_COUNT) + HERO_SLIDE_COUNT) % HERO_SLIDE_COUNT;
   AppState.heroSlideIndex = safeIdx;
@@ -198,6 +350,15 @@ function startHeroSlider() {
 
 async function logout(redirect = true) {
   stopExamCountdown();
+  stopAdminLivePolling();
+  if (AppState.livePresenceTimer) {
+    clearTimeout(AppState.livePresenceTimer);
+    AppState.livePresenceTimer = null;
+  }
+  if (AppState.shortAnswerSaveTimer) {
+    clearTimeout(AppState.shortAnswerSaveTimer);
+    AppState.shortAnswerSaveTimer = null;
+  }
   try {
     if (AppState.token) {
       await fetch('/api/auth/logout', {
@@ -210,6 +371,9 @@ async function logout(redirect = true) {
   }
   AppState.token = '';
   AppState.user = null;
+  AppState.activeExamTake = null;
+  AppState.liveOverviewData = null;
+  AppState.liveStudentData = null;
   localStorage.removeItem('spacex_math_token');
   localStorage.removeItem('spacex_math_user');
   if (redirect) {
@@ -217,29 +381,78 @@ async function logout(redirect = true) {
   }
 }
 
-// Gửi Heartbeat định kỳ 45s để cập nhật trạng thái Online, thời gian học & tự động gia hạn phiên đăng nhập
-function startHeartbeatInterval() {
-  setInterval(async () => {
-    try {
-      if (AppState.token) {
-        const res = await fetch('/api/user/heartbeat', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${AppState.token}`,
-            'Content-Type': 'application/json',
-          },
-        });
-        if (res.ok) {
-          const data = await res.json().catch(() => ({}));
-          if (data.refreshedToken) {
-            applyRefreshedToken(data.refreshedToken);
-          }
-        }
+function buildStudentPresencePayload() {
+  const hash = window.location.hash || '#/student/dashboard';
+  const payload = {
+    route: hash,
+    tabVisible: document.visibilityState !== 'hidden',
+  };
+  const clean = hash.split('?')[0];
+  if (clean.startsWith('#/student/exam-take/') && AppState.activeExamTake?.attempt?.id) {
+    const questions = AppState.activeExamTake.questions || [];
+    const idx = Math.max(0, Math.min(AppState.currentQuestionIdx || 0, Math.max(0, questions.length - 1)));
+    const q = questions[idx];
+    payload.attemptId = AppState.activeExamTake.attempt.id;
+    payload.examTitle = AppState.activeExamTake.exam?.title || '';
+    payload.questionIndex = idx;
+    payload.questionNumber = q?.questionNumber || idx + 1;
+    payload.totalQuestions = questions.length;
+  }
+  return payload;
+}
+
+async function sendHeartbeatNow() {
+  if (!AppState.token) return;
+  AppState.lastHeartbeatSentMs = Date.now();
+  try {
+    const bodyObj = AppState.user?.role === 'STUDENT' ? buildStudentPresencePayload() : {};
+    const res = await fetch('/api/user/heartbeat', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${AppState.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(bodyObj),
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (data.refreshedToken) {
+        applyRefreshedToken(data.refreshedToken);
       }
-    } catch (e) {
-      // silent
     }
-  }, 45000);
+  } catch (e) {
+    // silent
+  }
+}
+
+function sendStudentPresence({ immediate = false } = {}) {
+  if (!AppState.token || AppState.user?.role !== 'STUDENT') return;
+  if (AppState.livePresenceTimer) {
+    clearTimeout(AppState.livePresenceTimer);
+    AppState.livePresenceTimer = null;
+  }
+  if (immediate) {
+    sendHeartbeatNow();
+    return;
+  }
+  AppState.livePresenceTimer = setTimeout(() => {
+    AppState.livePresenceTimer = null;
+    sendHeartbeatNow();
+  }, 350);
+}
+
+// Gửi Heartbeat định kỳ (10s khi học sinh đang làm bài thi, 45s ở các màn hình khác)
+function startHeartbeatInterval() {
+  setInterval(() => {
+    if (!AppState.token) return;
+    const isStudentTaking =
+      AppState.user?.role === 'STUDENT' &&
+      (window.location.hash || '').startsWith('#/student/exam-take/');
+    const minIntervalMs = isStudentTaking ? 10000 : 45000;
+    if (Date.now() - (AppState.lastHeartbeatSentMs || 0) >= minIntervalMs) {
+      sendHeartbeatNow();
+    }
+  }, 10000);
 }
 
 function navigate(hash) {
@@ -624,13 +837,14 @@ function renderAppShell(contentHtml, activeRoute = '') {
   const navItems = isAdmin
     ? [
         { hash: '#/admin/dashboard', label: '📊 Dashboard' },
-        { hash: '#/admin/pdf-upload', label: '✨ Upload PDF & AI Tạo đề' },
-        { hash: '#/admin/exams', label: '📝 Quản lý Đề thi' },
-        { hash: '#/admin/questions', label: '❓ Quản lý Câu hỏi' },
+        { hash: '#/admin/live', label: '👁️ Trực tiếp 1-1' },
+        { hash: '#/admin/pdf-upload', label: '✨ Upload PDF & AI' },
+        { hash: '#/admin/exams', label: '📝 Đề thi' },
+        { hash: '#/admin/questions', label: '❓ Câu hỏi' },
         { hash: '#/admin/pdfs', label: '📁 Kho PDF gốc' },
         { hash: '#/admin/curriculum', label: '📚 Chương & Bài học' },
-        { hash: '#/admin/students', label: '👥 Quản lý Học sinh' },
-        { hash: '#/admin/statistics', label: '📈 Thống kê & AI Logs' },
+        { hash: '#/admin/students', label: '👥 Học sinh' },
+        { hash: '#/admin/statistics', label: '📈 Thống kê & Logs' },
       ]
     : [
         { hash: '#/student/dashboard', label: '🏠 Trang chủ' },
@@ -696,7 +910,7 @@ function renderAppShell(contentHtml, activeRoute = '') {
                 return `
                   <button
                     onclick="window.SpaceXApp.navigate('${item.hash}')"
-                    class="px-3.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition ${
+                    class="${isAdmin ? 'px-2.5' : 'px-3.5'} py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition ${
                       isActive
                         ? 'bg-[#b22830] text-white shadow-sm'
                         : 'text-[#4d372c] hover:bg-[#e5d9c8] hover:text-[#2d1e17]'
@@ -739,6 +953,8 @@ function renderAppShell(contentHtml, activeRoute = '') {
   `;
   if (isAdmin) {
     window.SpaceXApp?.refreshAdminBackupBanner?.();
+  } else if (user?.role === 'STUDENT') {
+    sendStudentPresence({ immediate: true });
   }
 }
 
@@ -748,7 +964,11 @@ function renderAppShell(contentHtml, activeRoute = '') {
 async function handleRouteChange() {
   stopExamCountdown();
   stopHeroSlider();
+  stopAdminLivePolling();
   const rawHash = window.location.hash || '';
+  if (!rawHash.startsWith('#/student/exam-take/')) {
+    AppState.activeExamTake = null;
+  }
 
   if (!AppState.token || !AppState.user) {
     if (rawHash === '#/register') {
@@ -871,6 +1091,60 @@ async function handleRouteChange() {
     if (routePath === '#/admin/dashboard') {
       const data = await apiFetch('/api/admin/dashboard');
       renderAppShell(renderAdminDashboardView(data), routePath);
+      return;
+    }
+
+    if (routePath === '#/admin/live') {
+      if (!isAdmin) {
+        navigate('#/student/dashboard');
+        return;
+      }
+      const data = await apiFetch('/api/admin/live');
+      AppState.liveOverviewData = data;
+      renderAppShell(`<div id="admin-live-root">${renderAdminLiveOverviewView(data, AppState.liveUiState)}</div>`, routePath);
+      startAdminLivePolling('overview');
+      return;
+    }
+
+    const adminLiveStudentMatch = routePath.match(/^#\/admin\/live\/(\d+)$/);
+    if (adminLiveStudentMatch) {
+      if (!isAdmin) {
+        navigate('#/student/dashboard');
+        return;
+      }
+      const studentId = Number(adminLiveStudentMatch[1]);
+      if (Number(AppState.liveStudentId) !== studentId) {
+        AppState.liveUiState.selectedAttemptId = null;
+        AppState.liveUiState.selectedQIdx = 0;
+        AppState.liveUiState.tab = 'live';
+        AppState.liveUiState.followStudent = true;
+        AppState.liveUiState.explanationOpen = false;
+      }
+      const reqAtt = queryParams.get('attemptId');
+      if (reqAtt && Number(reqAtt) > 0) {
+        AppState.liveUiState.selectedAttemptId = Number(reqAtt);
+      }
+      const qs = AppState.liveUiState.selectedAttemptId
+        ? `?attemptId=${encodeURIComponent(AppState.liveUiState.selectedAttemptId)}`
+        : '';
+      const data = await apiFetch(`/api/admin/live/${studentId}${qs}`);
+      AppState.liveStudentData = data;
+      if (
+        data.activeAttempt?.attempt?.status === 'IN_PROGRESS' &&
+        data.student.isTakingExam &&
+        Number.isInteger(data.student.liveQuestionIndex) &&
+        data.activeAttempt.questions?.length
+      ) {
+        AppState.liveUiState.selectedQIdx = Math.max(
+          0,
+          Math.min(data.student.liveQuestionIndex, data.activeAttempt.questions.length - 1)
+        );
+      }
+      renderAppShell(
+        `<div id="admin-live-root">${renderAdminLiveStudentMirrorView(data, AppState.liveUiState)}</div>`,
+        routePath
+      );
+      startAdminLivePolling('student', studentId);
       return;
     }
 
@@ -1130,6 +1404,10 @@ async function syncDraftToBackend() {
 
 async function executeSubmitExam(isAutoSubmitted = false) {
   stopExamCountdown();
+  if (AppState.shortAnswerSaveTimer) {
+    clearTimeout(AppState.shortAnswerSaveTimer);
+    AppState.shortAnswerSaveTimer = null;
+  }
   const attemptId = AppState.activeExamTake?.attempt?.id;
   if (!attemptId) return;
   const answersPayload = collectCurrentDraftAnswersPayload();
@@ -1456,10 +1734,14 @@ window.SpaceXApp = {
     if (!AppState.activeExamTake) return;
     const total = AppState.activeExamTake.questions.length;
     if (newIdx < 0 || newIdx >= total) return;
+    const changed = AppState.currentQuestionIdx !== newIdx;
     AppState.currentQuestionIdx = newIdx;
     const container = document.getElementById('main-view-container');
     if (container) {
       container.innerHTML = renderStudentExamTakeView(AppState.activeExamTake, newIdx);
+    }
+    if (changed) {
+      sendStudentPresence();
     }
   },
 
@@ -1490,7 +1772,17 @@ window.SpaceXApp = {
     q.studentDraft = q.studentDraft || {};
     q.studentDraft.shortAnswer = val;
     q.studentDraft.isAnswered = Boolean(val && String(val).trim().length > 0);
-    syncDraftToBackend();
+    const attemptId = AppState.activeExamTake?.attempt?.id;
+    if (attemptId) {
+      saveLocalExamDraft(attemptId, collectCurrentDraftAnswersPayload());
+    }
+    if (AppState.shortAnswerSaveTimer) {
+      clearTimeout(AppState.shortAnswerSaveTimer);
+    }
+    AppState.shortAnswerSaveTimer = setTimeout(() => {
+      AppState.shortAnswerSaveTimer = null;
+      syncDraftToBackend();
+    }, 450);
   },
 
   toggleFlagCurrentQuestion(qIdx) {
@@ -3693,9 +3985,137 @@ Quy tắc bắt buộc:
       showToast(err.message, 'error');
     }
   },
+
+  // ---------------- CHẾ ĐỘ XEM TRỰC TIẾP 1-1 (ADMIN) ----------------
+  setAdminLiveFilter(filterKey) {
+    AppState.liveUiState.filter = filterKey || 'ALL';
+    renderAdminLiveRoot({ force: true });
+  },
+
+  setAdminLiveSearch(val) {
+    AppState.liveUiState.search = val || '';
+    renderAdminLiveRoot({ force: true });
+  },
+
+  toggleAdminLivePause() {
+    AppState.liveUiState.paused = !AppState.liveUiState.paused;
+    renderAdminLiveRoot({ force: true });
+    if (!AppState.liveUiState.paused) {
+      window.SpaceXApp.refreshAdminLiveNow();
+    }
+  },
+
+  refreshAdminLiveNow() {
+    if (AppState.liveMode === 'overview') {
+      fetchAdminLiveOverview({ silent: false, forceRender: true });
+    } else if (AppState.liveMode === 'student' && AppState.liveStudentId) {
+      fetchAdminLiveStudent(AppState.liveStudentId, { silent: false, forceRender: true });
+    }
+  },
+
+  setAdminLiveTab(tabKey) {
+    AppState.liveUiState.tab = tabKey || 'live';
+    renderAdminLiveRoot({ force: true });
+  },
+
+  setAdminLiveAttempt(attemptId) {
+    AppState.liveUiState.selectedAttemptId = Number(attemptId) > 0 ? Number(attemptId) : null;
+    AppState.liveUiState.selectedQIdx = 0;
+    AppState.liveUiState.explanationOpen = false;
+    if (AppState.liveStudentId) {
+      fetchAdminLiveStudent(AppState.liveStudentId, { silent: false, forceRender: true, preserveDetails: false });
+    }
+  },
+
+  openAdminLiveAttempt(attemptId) {
+    AppState.liveUiState.tab = 'live';
+    AppState.liveUiState.viewMode = 'single';
+    AppState.liveUiState.selectedAttemptId = Number(attemptId) > 0 ? Number(attemptId) : null;
+    AppState.liveUiState.selectedQIdx = 0;
+    AppState.liveUiState.explanationOpen = false;
+    if (AppState.liveStudentId) {
+      fetchAdminLiveStudent(AppState.liveStudentId, { silent: false, forceRender: true, preserveDetails: false });
+    }
+  },
+
+  toggleAdminLiveShowAnswers(checked) {
+    AppState.liveUiState.showAnswers = Boolean(checked);
+    renderAdminLiveRoot({ force: true });
+  },
+
+  toggleAdminLiveFollow(checked) {
+    AppState.liveUiState.followStudent = Boolean(checked);
+    const data = AppState.liveStudentData;
+    const actAtt = data?.activeAttempt;
+    const isLiveSame =
+      actAtt?.attempt?.status === 'IN_PROGRESS' &&
+      data?.student?.isTakingExam &&
+      Number(data.student.liveAttemptId) === Number(actAtt.attempt.id);
+    if (
+      AppState.liveUiState.followStudent &&
+      isLiveSame &&
+      Number.isInteger(data.student.liveQuestionIndex) &&
+      actAtt.questions?.length
+    ) {
+      AppState.liveUiState.selectedQIdx = Math.max(
+        0,
+        Math.min(data.student.liveQuestionIndex, actAtt.questions.length - 1)
+      );
+      AppState.liveUiState.explanationOpen = false;
+      renderAdminLiveRoot({ force: true, preserveDetails: false });
+      return;
+    }
+    renderAdminLiveRoot({ force: true });
+  },
+
+  setAdminLiveViewMode(mode) {
+    AppState.liveUiState.viewMode = mode === 'all' ? 'all' : 'single';
+    renderAdminLiveRoot({ force: true });
+  },
+
+  selectAdminLiveQuestion(idx, switchToSingle = false) {
+    const total = AppState.liveStudentData?.activeAttempt?.questions?.length || 0;
+    if (idx < 0 || idx >= total) return;
+    AppState.liveUiState.selectedQIdx = idx;
+    AppState.liveUiState.explanationOpen = false;
+    // Khi giáo viên chủ động bấm sang câu khác, tắt tự bám để không bị giật ngược về câu HS sau 3s
+    const liveIdx = AppState.liveStudentData?.student?.liveQuestionIndex;
+    if (Number.isInteger(liveIdx) && liveIdx !== idx) {
+      AppState.liveUiState.followStudent = false;
+    }
+    if (switchToSingle) {
+      AppState.liveUiState.viewMode = 'single';
+    }
+    renderAdminLiveRoot({ force: true, preserveDetails: false });
+  },
+
+  jumpToStudentLiveQuestion() {
+    const data = AppState.liveStudentData;
+    if (!data) return;
+    const qLen = data.activeAttempt?.questions?.length || 0;
+    AppState.liveUiState.followStudent = true;
+    AppState.liveUiState.viewMode = 'single';
+    if (Number.isInteger(data.student?.liveQuestionIndex) && qLen > 0) {
+      AppState.liveUiState.selectedQIdx = Math.max(0, Math.min(data.student.liveQuestionIndex, qLen - 1));
+    }
+    AppState.liveUiState.explanationOpen = false;
+    renderAdminLiveRoot({ force: true, preserveDetails: false });
+  },
 };
 
 window.addEventListener('hashchange', handleRouteChange);
+document.addEventListener('visibilitychange', () => {
+  if (!AppState.token) return;
+  if (AppState.user?.role === 'STUDENT') {
+    sendStudentPresence({ immediate: true });
+  } else if (AppState.user?.role === 'ADMIN' && document.visibilityState === 'visible' && !AppState.liveUiState.paused) {
+    if (AppState.liveMode === 'overview') {
+      fetchAdminLiveOverview({ silent: true });
+    } else if (AppState.liveMode === 'student' && AppState.liveStudentId) {
+      fetchAdminLiveStudent(AppState.liveStudentId, { silent: true });
+    }
+  }
+});
 window.addEventListener('DOMContentLoaded', () => {
   startHeartbeatInterval();
   handleRouteChange();
